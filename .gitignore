@@ -1,0 +1,9 @@
+.cache/
+*.zst
+*.jsonl
+*.parquet
+*.sqlite
+*.duckdb
+stl-hackathon-2026-grid-starter/
+node_modules/
+dist/

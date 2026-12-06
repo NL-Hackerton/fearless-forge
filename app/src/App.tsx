@@ -29,7 +29,7 @@ export default function App() {
   const [series, setSeries] = useState<SeriesState | null>(initial.plan);
 
   useEffect(() => {
-    fetch('./data/snapshot.json')
+    fetch('./data/snapshot.json', { cache: 'no-cache' })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((data: Snapshot) => {
         setSnapshot(data);

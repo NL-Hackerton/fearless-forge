@@ -27,7 +27,7 @@ CHAMP_PRIOR_GAMES = 10
 BAN_PHASE_ONE = range(1, 7)
 FIRST_PICK_SEQ = 7
 ELO_LOGIT = math.log(10) / 400.0
-# Fixed a priori, not fitted: a +0.10 summed champion-in-role win-rate gap moves the
+# Fixed in advance, not fitted: a +0.10 summed champion-in-role win-rate gap moves the
 # estimate by +0.2 logit (about +5 percentage points near even).
 DRAFT_WEIGHT = 2.0
 MELEE_RANGE_MAX = 300
@@ -232,6 +232,97 @@ def load_champion_classes(path: Path) -> dict[str, dict]:
     }
 
 
+def new_team_entry(team: dict) -> dict:
+    return {
+        "id": team["id"],
+        "name": team["name"],
+        "leagues": set(),
+        "games": 0,
+        "wins": 0,
+        "series": set(),
+        "firstSeen": None,
+        "lastSeen": None,
+        "sides": {"blue": [0, 0], "red": [0, 0]},
+        "bans": defaultdict(lambda: {"n": 0, "phase1": 0, "phase2": 0, "byGame": defaultdict(int)}),
+        "bansAgainst": defaultdict(int),
+        "picks": defaultdict(lambda: {"n": 0, "w": 0, "byGame": defaultdict(int)}),
+        "firstPicks": defaultdict(int),
+        "firstPickGames": 0,
+        "order": {"first": [0, 0], "second": [0, 0]},
+        "rolePicks": defaultdict(lambda: defaultdict(lambda: defaultdict(int))),
+        "byGame": defaultdict(lambda: {"games": 0, "wins": 0, "comfort": 0, "novel": 0, "slots": 0}),
+        "macro": defaultdict(float),
+        "lastRoster": [],
+    }
+
+
+def finish_team(entry: dict, elo: float) -> dict:
+    """Turn running counters into the JSON shape the app reads (types.ts ``Team``)."""
+    macro = entry["macro"]
+    games_n = macro["games"] or 1
+
+    def avg_time(name: str) -> float | None:
+        return round(macro[name + "_t"] / macro[name + "_tn"]) if macro[name + "_tn"] else None
+
+    by_game = {
+        bucket: {
+            "games": stat["games"],
+            "wins": stat["wins"],
+            "comfortRate": rate(stat["comfort"], stat["slots"]),
+            "noveltyRate": rate(stat["novel"], stat["slots"]),
+        }
+        for bucket, stat in sorted(entry["byGame"].items(), key=lambda kv: kv[0])
+    }
+    return {
+        "id": entry["id"],
+        "name": entry["name"],
+        "leagues": sorted(entry["leagues"]),
+        "games": entry["games"],
+        "wins": entry["wins"],
+        "series": len(entry["series"]),
+        "firstSeen": entry["firstSeen"],
+        "lastSeen": entry["lastSeen"],
+        "elo": round(elo, 1),
+        "sides": {side: {"games": n, "wins": w} for side, (n, w) in entry["sides"].items()},
+        "roster": entry["lastRoster"],
+        "bans": {
+            champ: {"n": b["n"], "phase1": b["phase1"], "phase2": b["phase2"], "byGame": dict(b["byGame"])}
+            for champ, b in sorted(entry["bans"].items(), key=lambda kv: -kv[1]["n"])
+        },
+        "bansAgainst": dict(sorted(entry["bansAgainst"].items(), key=lambda kv: -kv[1])),
+        "picks": {
+            champ: {"n": p["n"], "w": p["w"], "byGame": dict(p["byGame"])}
+            for champ, p in sorted(entry["picks"].items(), key=lambda kv: -kv[1]["n"])
+        },
+        "firstPicks": dict(sorted(entry["firstPicks"].items(), key=lambda kv: -kv[1])),
+        "firstPickGames": entry["firstPickGames"],
+        "order": {name: {"games": n, "wins": w} for name, (n, w) in entry["order"].items()},
+        "rolePicks": {
+            role: {
+                champ: dict(buckets)
+                for champ, buckets in sorted(champs.items(), key=lambda kv: -sum(kv[1].values()))
+            }
+            for role, champs in entry["rolePicks"].items()
+        },
+        "byGame": by_game,
+        "macro": {
+            "games": int(macro["games"]),
+            "avgDuration": round(macro["duration"] / games_n),
+            "firstBloodRate": rate(macro["first_blood"], games_n),
+            "firstDragonRate": rate(macro["first_dragon"], games_n),
+            "firstTowerRate": rate(macro["first_tower"], games_n),
+            "firstDragonTime": avg_time("first_dragon"),
+            "firstTowerTime": avg_time("first_tower"),
+            "scuttleTopRate": rate(macro["scuttle_top"], macro["scuttle_n"]),
+            "scuttleGames": int(macro["scuttle_n"]),
+            "grubsPerGame": round(macro["grubs"] / games_n, 2),
+            "dragonsPerGame": round(macro["dragons"] / games_n, 2),
+            "heraldsPerGame": round(macro["heralds"] / games_n, 2),
+            "baronsPerGame": round(macro["barons"] / games_n, 2),
+        },
+    }
+
+
 def aggregate(games: list[dict], classes: dict[str, dict]) -> dict:
     end = games[-1]["t"]
     model, state = build_model(games)
@@ -243,33 +334,6 @@ def aggregate(games: list[dict], classes: dict[str, dict]) -> dict:
     players: dict[str, dict] = {}
     prior_counts: dict[tuple[str, str], int] = defaultdict(int)
 
-    def team_entry(team: dict) -> dict:
-        entry = teams.get(team["id"])
-        if entry is None:
-            entry = teams[team["id"]] = {
-                "id": team["id"],
-                "name": team["name"],
-                "leagues": set(),
-                "games": 0,
-                "wins": 0,
-                "series": set(),
-                "firstSeen": None,
-                "lastSeen": None,
-                "sides": {"blue": [0, 0], "red": [0, 0]},
-                "bans": defaultdict(lambda: {"n": 0, "phase1": 0, "phase2": 0, "byGame": defaultdict(int)}),
-                "bansAgainst": defaultdict(int),
-                "picks": defaultdict(lambda: {"n": 0, "w": 0, "byGame": defaultdict(int)}),
-                "firstPicks": defaultdict(int),
-                "firstPickGames": 0,
-                "order": {"first": [0, 0], "second": [0, 0]},
-                "rolePicks": defaultdict(lambda: defaultdict(lambda: defaultdict(int))),
-                "byGame": defaultdict(lambda: {"games": 0, "wins": 0, "comfort": 0, "novel": 0, "slots": 0}),
-                "macro": defaultdict(float),
-                "lastRoster": [],
-            }
-        entry["name"] = team["name"]
-        return entry
-
     for game in games:
         number = game["game_number"]
         bucket = str(min(number, 5))
@@ -280,7 +344,8 @@ def aggregate(games: list[dict], classes: dict[str, dict]) -> dict:
                 champions[action["champ"]]["bans"] += 1
         for team in game["teams"]:
             opponent = next(t for t in game["teams"] if t["id"] != team["id"])
-            entry = team_entry(team)
+            entry = teams.setdefault(team["id"], new_team_entry(team))
+            entry["name"] = team["name"]
             entry["leagues"].add(league)
             entry["games"] += 1
             entry["wins"] += int(team["won"])
@@ -349,83 +414,19 @@ def aggregate(games: list[dict], classes: dict[str, dict]) -> dict:
             macro["games"] += 1
             macro["duration"] += game["duration"] or 0
             for key in ("first_blood", "first_dragon", "first_tower"):
-                event = game.get(key)
-                if event:
+                event = game[key]
+                if event is not None:
                     macro[key] += int(event["team"] == team["id"])
                     if event["team"] == team["id"] and event.get("t") is not None:
                         macro[key + "_t"] += event["t"]
                         macro[key + "_tn"] += 1
-            scuttle = game.get("first_scuttle")
-            if scuttle and scuttle["team"] == team["id"]:
+            scuttle = game["first_scuttle"]
+            if scuttle is not None and scuttle["team"] == team["id"]:
                 macro["scuttle_n"] += 1
                 macro["scuttle_top"] += int(scuttle["side"] == "top")
             objectives = game.get("objectives") or {}
             for key in ("grubs", "dragons", "heralds", "barons"):
                 macro[key] += (objectives.get(key) or {}).get(team["id"], 0)
-
-    def finish_team(entry: dict) -> dict:
-        macro = entry["macro"]
-        games_n = macro["games"] or 1
-
-        def avg_time(key: str) -> float | None:
-            return round(macro[key + "_t"] / macro[key + "_tn"]) if macro[key + "_tn"] else None
-
-        by_game = {}
-        for bucket, stat in sorted(entry["byGame"].items()):
-            by_game[bucket] = {
-                "games": stat["games"],
-                "wins": stat["wins"],
-                "comfortRate": rate(stat["comfort"], stat["slots"]),
-                "noveltyRate": rate(stat["novel"], stat["slots"]),
-            }
-        return {
-            "id": entry["id"],
-            "name": entry["name"],
-            "leagues": sorted(entry["leagues"]),
-            "games": entry["games"],
-            "wins": entry["wins"],
-            "series": len(entry["series"]),
-            "firstSeen": entry["firstSeen"],
-            "lastSeen": entry["lastSeen"],
-            "elo": round(state.elo[entry["id"]], 1),
-            "sides": {side: {"games": n, "wins": w} for side, (n, w) in entry["sides"].items()},
-            "roster": entry["lastRoster"],
-            "bans": {
-                champ: {"n": b["n"], "phase1": b["phase1"], "phase2": b["phase2"], "byGame": dict(b["byGame"])}
-                for champ, b in sorted(entry["bans"].items(), key=lambda kv: -kv[1]["n"])
-            },
-            "bansAgainst": dict(sorted(entry["bansAgainst"].items(), key=lambda kv: -kv[1])),
-            "picks": {
-                champ: {"n": p["n"], "w": p["w"], "byGame": dict(p["byGame"])}
-                for champ, p in sorted(entry["picks"].items(), key=lambda kv: -kv[1]["n"])
-            },
-            "firstPicks": dict(sorted(entry["firstPicks"].items(), key=lambda kv: -kv[1])),
-            "firstPickGames": entry["firstPickGames"],
-            "order": {key: {"games": n, "wins": w} for key, (n, w) in entry["order"].items()},
-            "rolePicks": {
-                role: {
-                    champ: dict(buckets)
-                    for champ, buckets in sorted(champs.items(), key=lambda kv: -sum(kv[1].values()))
-                }
-                for role, champs in entry["rolePicks"].items()
-            },
-            "byGame": by_game,
-            "macro": {
-                "games": int(macro["games"]),
-                "avgDuration": round(macro["duration"] / games_n),
-                "firstBloodRate": rate(macro["first_blood"], games_n),
-                "firstDragonRate": rate(macro["first_dragon"], games_n),
-                "firstTowerRate": rate(macro["first_tower"], games_n),
-                "firstDragonTime": avg_time("first_dragon"),
-                "firstTowerTime": avg_time("first_tower"),
-                "scuttleTopRate": rate(macro["scuttle_top"], macro["scuttle_n"]),
-                "scuttleGames": int(macro["scuttle_n"]),
-                "grubsPerGame": round(macro["grubs"] / games_n, 2),
-                "dragonsPerGame": round(macro["dragons"] / games_n, 2),
-                "heraldsPerGame": round(macro["heralds"] / games_n, 2),
-                "baronsPerGame": round(macro["barons"] / games_n, 2),
-            },
-        }
 
     champion_rows = {}
     total_games = len(games)
@@ -476,13 +477,13 @@ def aggregate(games: list[dict], classes: dict[str, dict]) -> dict:
         },
         "model": model,
         "champions": champion_rows,
-        "teams": {tid: finish_team(entry) for tid, entry in teams.items()},
+        "teams": {tid: finish_team(entry, state.elo[tid]) for tid, entry in teams.items()},
         "players": players,
     }
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description="Build the aggregate snapshot loaded by the web app.")
     parser.add_argument("--games", default=".cache/games.jsonl")
     parser.add_argument("--champions", default=".cache/ddragon-champion.json")
     parser.add_argument("--out", default="app/public/data/snapshot.json")

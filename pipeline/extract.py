@@ -69,9 +69,10 @@ def _clock(event: dict, game_id: str) -> int | None:
     state = event.get("seriesState") or {}
     for game in state.get("games") or []:
         if game.get("id") == game_id:
-            clock = game.get("clock") or {}
-            seconds = clock.get("currentSeconds")
-            return int(seconds) if seconds is not None else None
+            seconds = (game.get("clock") or {}).get("currentSeconds")
+            if isinstance(seconds, (int, float)):
+                return round(seconds)
+            return None
     return None
 
 
@@ -151,7 +152,7 @@ def extract_series(path: str) -> list[dict]:
                     record["first_dragon"] = {
                         "t": clock,
                         "team": team_id,
-                        "type": kind[len(DRAKE_PREFIX) : -len(DRAKE_SUFFIX)].lower(),
+                        "type": kind.removeprefix(DRAKE_PREFIX).removesuffix(DRAKE_SUFFIX).lower(),
                     }
 
     out = []
@@ -214,12 +215,12 @@ def extract_series(path: str) -> list[dict]:
     return out
 
 
-def load_index(data_dir: Path) -> tuple[dict, dict]:
-    series = {}
+def load_index(data_dir: Path) -> tuple[dict[str, dict[str, str]], dict[str, dict[str, str]]]:
+    series: dict[str, dict[str, str]] = {}
     with open(data_dir / "lol" / "series.csv", newline="", encoding="utf-8") as handle:
         for row in csv.DictReader(handle):
             series[row["series_id"]] = row
-    games = {}
+    games: dict[str, dict[str, str]] = {}
     with open(data_dir / "meta" / "games.csv", newline="", encoding="utf-8") as handle:
         for row in csv.DictReader(handle):
             if row["title"] == "lol" and row["session_valid"] == "True" and row["finished"] == "True":
@@ -236,7 +237,7 @@ def _work(args: tuple[str, str]) -> tuple[str, list[dict] | str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description="Extract one compact record per LoL game from GRID series feeds.")
     parser.add_argument("--data", default=os.environ.get("STL_DATA_DIR", "../stl-hackathon-2026-grid-starter"))
     parser.add_argument("--out", default=".cache/games.jsonl")
     parser.add_argument("--workers", type=int, default=4)

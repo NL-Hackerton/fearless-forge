@@ -252,21 +252,6 @@ export function SeriesPlanner({
         </div>
 
         <div className="col-side">
-          <Card title="Draft edge" subtitle="Team strength (Elo), side, and champion-in-lane form. A planning signal, not a forecast.">
-            <div className="edge">
-              <div className="edge-bar">
-                <div className="edge-us" style={{ width: `${edge.probability * 100}%` }}>
-                  {teamName('us')} {pct(edge.probability)}
-                </div>
-                <div className="edge-them">{pct(1 - edge.probability)}</div>
-              </div>
-              <p className="small muted">
-                Before picks: {pct(edge.baseline)}. Draft term {edge.draftGap >= 0 ? '+' : ''}
-                {(edge.draftGap * 100).toFixed(1)} pts summed lane form ({edge.picksRated} picks rated). Holdout check on the Method page.
-              </p>
-            </div>
-          </Card>
-
           <Card title="Ban / Steal / Save" subtitle={actor ? adviceList[activeAdvice].hint : 'This draft is complete. Advice resumes in the next game.'}>
             {actor && (
             <>
@@ -309,6 +294,21 @@ export function SeriesPlanner({
           <Card title="Pool status" subtitle={`Open comfort weight this game and the projected cliff (under ${pct(CLIFF_THRESHOLD)}) for later games.`}>
             <PoolStatus title={teamName('them')} players={roster.them} snapshot={snapshot} unavailable={unavailableNow} projections={projections} startGame={current + 2} />
             <PoolStatus title={teamName('us')} players={roster.us} snapshot={snapshot} unavailable={unavailableNow} projections={projections} startGame={current + 2} />
+          </Card>
+
+          <Card title="Draft edge (experimental)" subtitle="Team strength (Elo), side, and champion-in-lane form. On recent holdout games the draft term does not beat team strength alone; use it to compare options, not as a forecast.">
+            <div className="edge">
+              <div className="edge-bar">
+                <div className="edge-us" style={{ width: `${edge.probability * 100}%` }}>
+                  {teamName('us')} {pct(edge.probability)}
+                </div>
+                <div className="edge-them">{pct(1 - edge.probability)}</div>
+              </div>
+              <p className="small muted">
+                Before picks: {pct(edge.baseline)}. Draft term {edge.draftGap >= 0 ? '+' : ''}
+                {(edge.draftGap * 100).toFixed(1)} pts summed lane form ({edge.picksRated} picks rated). Holdout check on the Method page.
+              </p>
+            </div>
           </Card>
 
           <Card title="Fearless locks" subtitle="Picked in earlier games: unavailable to both teams.">

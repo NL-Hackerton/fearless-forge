@@ -38,6 +38,12 @@ export interface CliffBucket {
   firstTimePickRate: number;
 }
 
+export interface CliffBacktest {
+  threshold: number;
+  open: CliffBucket;
+  past_cliff: CliffBucket;
+}
+
 export interface ChampionStat {
   picks: number;
   wins: number;
@@ -120,11 +126,8 @@ export interface Snapshot {
   };
   params: { recencyHalfLifeDays: number; comfortMinGames: number };
   model: EdgeModel;
-  cliffBacktest: {
-    threshold: number;
-    open: CliffBucket;
-    past_cliff: CliffBucket;
-  };
+  cliffBacktest: CliffBacktest;
+  cliffSensitivity: CliffBacktest[];
   champions: Record<string, ChampionStat>;
   teams: Record<string, Team>;
   players: Record<string, Player>;

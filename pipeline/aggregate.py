@@ -533,6 +533,7 @@ def aggregate(games: list[dict], classes: dict[str, dict]) -> dict:
         },
         "model": model,
         "cliffBacktest": cliff_backtest(games),
+        "cliffSensitivity": [cliff_backtest(games, threshold=t) for t in (0.4, 0.6)],
         "champions": champion_rows,
         "teams": {tid: finish_team(entry, state.elo[tid]) for tid, entry in teams.items()},
         "players": players,

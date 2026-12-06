@@ -34,6 +34,28 @@ Backtest over every series in the data, with each player's pool frozen at the st
 
 Past the cliff, players leave their proven pool far more often. That is the window a Fearless plan can aim at.
 
+Threshold sensitivity: at a 40% line the comfort-pick rate is 67.5% vs 31.3% past the cliff (n = 891); at 60% it is 68.5% vs 50.4% (n = 2,668).
+
+### A coach's walkthrough
+
+1. Open the **Scout report** for the next opponent. The *Game plan* card names the player who reaches the pool cliff first (for Team Liquid Alienware: their jungler, in Game 3) and his top comfort picks, a steal list, and a save list.
+2. Read the evidence cards: repeated bans by game number, Game 1 vs. Games 3-5 picks per lane, first-selection openers, early-game context. Every card shows n.
+3. Open the **Series planner**, set first selection and side, and draft Game 1 with the advisor: ban for this game, steal to remove a champion for the series, save uncontested picks.
+4. Record the result. Game 2 opens with all picks locked for both teams and the pool meters updated; the cliff column shows who is about to run out.
+5. Copy the share link or export the Markdown plan into the staff document.
+
+### How it compares
+
+| Capability | Free draft simulators (Drafter.lol, scoutahead.pro, uDrafter) | Public hackathon Fearless boards | Fearless Forge |
+|---|---|---|---|
+| Fearless locks across a Bo3/Bo5 | Yes | Yes | Yes, with 2026 First Selection order and loser-gets-first-selection rolls |
+| Opponent tendencies from official data | Limited or none | Yes | Yes, split by game number in the series, each with n |
+| Per-player pool depth, melee/ranged, projected pool cliff | Not found | Some show remaining pools | Yes, plus a backtest of the cliff on every series |
+| Ban vs. steal vs. save economy | No | Ban suggestions | Yes, three separate lists with named evidence |
+| Win estimate | Some | Yes | Shown as experimental, with a published holdout where it does not beat team strength |
+
+Based on the public pages and repositories reviewed on 2026-12-06; paid team tools may offer more than their marketing pages show.
+
 ## How it works
 
 ```mermaid
@@ -44,7 +66,7 @@ flowchart LR
   D --> E[React app<br/>pure TypeScript core:<br/>fearless rules, pools, advisor, edge]
 ```
 
-1. **Extract** (`pipeline/extract.py`): streams each compressed feed line by line and only parses envelopes that carry draft, kill, objective, structure, Scuttle Crab or game-end events. Drafts come from the final `draftActions`; rolled-back games (`series-!started-game`) and invalid sessions are dropped. 745 series run in about 7 seconds on a laptop.
+1. **Extract** (`pipeline/extract.py`): streams each compressed feed line by line and only parses envelopes that carry draft, kill, objective, structure, Scuttle Crab or game-end events. Drafts come from the final `draftActions`; rolled-back games (`series-!started-game`) and invalid sessions are dropped. All 745 series feeds run in about 7 seconds on a laptop; 728 series contain at least one valid finished game (1,697 games).
 2. **Aggregate** (`pipeline/aggregate.py`):
    - Lane inference: GRID does not list players in lane order, so each team's five players are matched to lanes by the best of 120 permutations using champion-lane and player-lane frequencies, iterated until stable.
    - First Selection: since 2026 side and first pick are chosen separately, so pick order is read from the draft sequence (verified on all 1,683 complete drafts), not from side.

@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
+import { advise } from '../core/advisor';
+import { newSeries } from '../core/fearless';
 import { mmss, teamInsights } from '../core/insights';
-import { CLIFF_THRESHOLD, comfortPool, coverage, projectCliffs } from '../core/pools';
+import { CLIFF_THRESHOLD, comfortPool, coverage, projectCliffs, type CliffProjection } from '../core/pools';
 import type { GameBucket, Player, Snapshot, Team } from '../core/types';
 import { Card, Meter, RoleTag, SampleChip, pct } from './ui';
 
@@ -50,6 +52,8 @@ export function ScoutReport({
         </div>
       </Card>
 
+      <GamePlan snapshot={snapshot} team={team} us={us} roster={roster} cliffs={cliffs} />
+
       <div className="grid insights">
         {insights.map((insight) => (
           <article key={insight.id} className="insight">
@@ -92,6 +96,50 @@ export function ScoutReport({
         </div>
       </Card>
     </div>
+  );
+}
+
+/** Three concrete actions for the staff, derived from the same engine as the planner. */
+function GamePlan({
+  snapshot,
+  team,
+  us,
+  roster,
+  cliffs,
+}: {
+  snapshot: Snapshot;
+  team: Team;
+  us: Team | undefined;
+  roster: { us: Player[]; them: Player[] };
+  cliffs: Map<string, CliffProjection>;
+}) {
+  const advice = useMemo(() => advise(newSeries(us?.id ?? '', team.id, 5), 0, roster, snapshot.champions), [us, team, roster, snapshot]);
+  const target = roster.them
+    .map((player) => ({ player, cliff: cliffs.get(player.id) }))
+    .filter((x) => x.cliff)
+    .sort((a, b) => (a.cliff!.cliffGame ?? 9) - (b.cliff!.cliffGame ?? 9) || (a.cliff!.byGame[1] ?? 1) - (b.cliff!.byGame[1] ?? 1))[0];
+  const topComfort = target ? comfortPool(target.player, snapshot.champions).slice(0, 3) : [];
+  const names = (items: { champion: string }[]) => items.slice(0, 3).map((a) => a.champion).join(', ') || 'none';
+  return (
+    <Card title={`Game plan${us ? ` for ${us.name}` : ''}: three actions`} subtitle="Generated from the opponent's official pools and ours, before Game 1 of a best-of-five.">
+      <ol className="plan-actions">
+        {target && (
+          <li>
+            <strong>Pressure {target.player.name}.</strong> Their {target.player.role} reaches the pool cliff first
+            {target.cliff?.cliffGame ? ` (Game ${target.cliff.cliffGame})` : ''}. Their top comfort picks are{' '}
+            {topComfort.map((c) => `${c.champion} (${c.games} games)`).join(', ')}: ban or steal them in Games 1-2 to bring the cliff forward.
+          </li>
+        )}
+        <li>
+          <strong>Steal, don't just ban:</strong> {names(advice.steals)}. Our players play these and the opponent relies on them; picking one removes it for the
+          whole series.
+        </li>
+        <li>
+          <strong>Save for the deciders:</strong> {names(advice.saves)}. Comfort picks of ours that nobody on their roster plays, so they are unlikely to be burned
+          early.
+        </li>
+      </ol>
+    </Card>
   );
 }
 

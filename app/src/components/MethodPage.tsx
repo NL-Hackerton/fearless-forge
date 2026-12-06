@@ -61,6 +61,13 @@ export function MethodPage({ snapshot }: { snapshot: Snapshot }) {
           Past the cliff, players fall back to champions outside their proven pool far more often. That is the window a Fearless plan can aim at: force the cliff
           early for the opponent's key player, and keep our own players above it.
         </p>
+        <p className="small muted">
+          Threshold sensitivity (comfort-pool pick rate, open vs. past the cliff):{' '}
+          {snapshot.cliffSensitivity
+            .map((s) => `${pct(s.threshold)}: ${pct(s.open.comfortPickRate, 1)} vs ${pct(s.past_cliff.comfortPickRate, 1)} (n = ${s.past_cliff.playerGames.toLocaleString('en-US')} past the cliff)`)
+            .join('; ')}
+          . The gap holds at every threshold, so the 50% line is a convenient marker rather than a tuned value.
+        </p>
       </Card>
 
       <div className="grid two">

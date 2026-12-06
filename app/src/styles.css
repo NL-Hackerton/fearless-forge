@@ -213,3 +213,6 @@ main { display: grid; gap: 16px; }
   .grid.two, .planner-grid { grid-template-columns: 1fr; }
   .players { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.plan-actions { margin: 0; padding-left: 1.3rem; display: grid; gap: 8px; font-size: 0.95rem; }
+.plan-actions strong { color: var(--accent-2); }

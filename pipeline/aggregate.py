@@ -13,10 +13,11 @@ from __future__ import annotations
 import argparse
 import json
 import math
-from collections import Counter, defaultdict
+from collections import defaultdict
 from datetime import datetime, timezone
 from itertools import permutations
 from pathlib import Path
+from urllib.request import urlopen
 
 ROLES = ("top", "jungle", "mid", "bot", "support")
 RECENCY_HALF_LIFE_DAYS = 120
@@ -25,6 +26,13 @@ ELO_K = 24
 CHAMP_PRIOR_GAMES = 10
 BAN_PHASE_ONE = range(1, 7)
 FIRST_PICK_SEQ = 7
+ELO_LOGIT = math.log(10) / 400.0
+# Fixed a priori, not fitted: a +0.10 summed champion-in-role win-rate gap moves the
+# estimate by +0.2 logit (about +5 percentage points near even).
+DRAFT_WEIGHT = 2.0
+MELEE_RANGE_MAX = 300
+DDRAGON_VERSIONS = "https://ddragon.leagueoflegends.com/api/versions.json"
+DDRAGON_CHAMPIONS = "https://ddragon.leagueoflegends.com/cdn/{version}/data/en_US/champion.json"
 
 
 def parse_time(value: str) -> datetime:
@@ -45,6 +53,8 @@ def load_games(path: Path) -> list[dict]:
             picks = {a["champ"] for a in game["draft"] if a["type"] == "pick"}
             for team in game["teams"]:
                 # Substitutes appear as a sixth player; keep the five who played.
+                for player in team["players"]:
+                    player["name"] = (player["name"] or "").strip()
                 team["players"] = [p for p in team["players"] if p["champ"] in picks][:5]
             game["t"] = parse_time(game["started_at"])
             games.append(game)
@@ -107,11 +117,10 @@ class RollingState:
     def __init__(self) -> None:
         self.elo: dict[str, float] = defaultdict(lambda: 1500.0)
         self.champ_role: dict[tuple[str, str], list[float]] = defaultdict(lambda: [0.0, 0.0])
-        self.player_champ: dict[tuple[str, str], int] = defaultdict(int)
 
-    def features(self, game: dict) -> tuple[list[float], dict[str, float]]:
+    def features(self, game: dict) -> tuple[float, float]:
+        """Blue-minus-red Elo gap and draft (champion-in-role) gap before this game."""
         blue, red = sorted(game["teams"], key=lambda t: t["side"] != "blue")
-        elo_diff = (self.elo[blue["id"]] - self.elo[red["id"]]) / 400.0
 
         def champ_score(team: dict) -> float:
             total = 0.0
@@ -120,15 +129,7 @@ class RollingState:
                 total += smoothed(wins, games)
             return total
 
-        def comfort(team: dict) -> float:
-            return sum(
-                math.log1p(self.player_champ[(player["id"], player["champ"])]) for player in team["players"]
-            )
-
-        return [elo_diff, champ_score(blue) - champ_score(red), comfort(blue) - comfort(red)], {
-            "blue": blue["id"],
-            "red": red["id"],
-        }
+        return self.elo[blue["id"]] - self.elo[red["id"]], champ_score(blue) - champ_score(red)
 
     def update(self, game: dict) -> None:
         blue, red = sorted(game["teams"], key=lambda t: t["side"] != "blue")
@@ -141,62 +142,64 @@ class RollingState:
                 record = self.champ_role[(player["champ"], player["role"])]
                 record[0] += 1.0 if team["won"] else 0.0
                 record[1] += 1.0
-                self.player_champ[(player["id"], player["champ"])] += 1
 
 
-def fit_logistic(rows: list[tuple[list[float], int]], epochs: int = 4000, rate: float = 0.5, l2: float = 1e-3):
-    """Plain batch gradient descent; three features, a bias, small L2 penalty."""
-    weights = [0.0] * (len(rows[0][0]) + 1)
-    n = len(rows)
-    for _ in range(epochs):
-        grad = [0.0] * len(weights)
-        for features, label in rows:
-            z = weights[0] + sum(w * x for w, x in zip(weights[1:], features))
-            error = logistic(z) - label
-            grad[0] += error
-            for i, x in enumerate(features, 1):
-                grad[i] += error * x
-        for i in range(len(weights)):
-            penalty = l2 * weights[i] if i else 0.0
-            weights[i] -= rate * (grad[i] / n + penalty)
-    return weights
+def edge_probability(elo_gap: float, draft_gap: float, side_logit: float, draft_weight: float) -> float:
+    """Transparent draft-edge estimate (no fitted model).
+
+    Standard Elo expectation on the logit scale, plus a fixed weight on the summed
+    smoothed champion-in-role win-rate gap, plus the observed blue-side advantage.
+    """
+    return logistic(ELO_LOGIT * elo_gap + draft_weight * draft_gap + side_logit)
 
 
-def evaluate(weights: list[float], rows: list[tuple[list[float], int]]) -> dict:
+def evaluate(rows: list[tuple[float, float, int]], side_logit: float, draft_weight: float) -> dict:
     correct = 0
     brier = 0.0
-    for features, label in rows:
-        p = logistic(weights[0] + sum(w * x for w, x in zip(weights[1:], features)))
+    bins = [[0, 0.0, 0] for _ in range(5)]  # games, sum of predictions, blue wins
+    for elo_gap, draft_gap, label in rows:
+        p = edge_probability(elo_gap, draft_gap, side_logit, draft_weight)
         correct += int((p >= 0.5) == bool(label))
         brier += (p - label) ** 2
-    return {"n": len(rows), "accuracy": round(correct / len(rows), 4), "brier": round(brier / len(rows), 4)}
+        b = bins[min(int(p * 5), 4)]
+        b[0] += 1
+        b[1] += p
+        b[2] += label
+    return {
+        "n": len(rows),
+        "accuracy": round(correct / len(rows), 4),
+        "brier": round(brier / len(rows), 4),
+        "calibration": [
+            {"from": i / 5, "to": (i + 1) / 5, "games": n, "predicted": round(s / n, 3), "observed": round(w / n, 3)}
+            for i, (n, s, w) in enumerate(bins)
+            if n
+        ],
+    }
 
 
 def build_model(games: list[dict]) -> tuple[dict, RollingState]:
+    """Replay games in time order; evaluate the edge estimate on the most recent 20%."""
     state = RollingState()
     rows = []
     for game in games:
-        features, _ = state.features(game)
+        elo_gap, draft_gap = state.features(game)
         blue = next(t for t in game["teams"] if t["side"] == "blue")
-        rows.append((features, 1 if blue["won"] else 0))
+        rows.append((elo_gap, draft_gap, 1 if blue["won"] else 0))
         state.update(game)
     split = int(len(rows) * 0.8)
-    warmup = 150  # first games have no rating history
-    train, holdout = rows[warmup:split], rows[split:]
-    weights = fit_logistic(train)
-    baseline_blue = sum(label for _, label in holdout) / len(holdout)
-    elo_only = fit_logistic([([f[0]], y) for f, y in train])
+    earlier, holdout = rows[:split], rows[split:]
+    blue_rate = sum(label for *_, label in earlier) / len(earlier)
+    side_logit = math.log(blue_rate / (1 - blue_rate))
     model = {
-        "intercept": round(weights[0], 4),
-        "eloScale": round(weights[1], 4),
-        "champWeight": round(weights[2], 4),
-        "comfortWeight": round(weights[3], 4),
+        "kind": "transparent-elo-plus-draft",
+        "eloLogit": round(ELO_LOGIT, 6),
+        "draftWeight": DRAFT_WEIGHT,
+        "sideLogit": round(side_logit, 4),
+        "blueRateBeforeHoldout": round(blue_rate, 4),
         "champPriorGames": CHAMP_PRIOR_GAMES,
-        "trainGames": len(train),
-        "holdout": evaluate(weights, holdout),
-        "holdoutEloOnly": evaluate(elo_only, [([f[0]], y) for f, y in holdout]),
-        "holdoutBlueRate": round(baseline_blue, 4),
         "holdoutFrom": games[split]["t"].date().isoformat(),
+        "holdout": evaluate(holdout, side_logit, DRAFT_WEIGHT),
+        "holdoutEloOnly": evaluate(holdout, side_logit, 0.0),
     }
     return model, state
 
@@ -210,7 +213,26 @@ def rate(numerator: float, denominator: float) -> float | None:
     return round(numerator / denominator, 4) if denominator else None
 
 
-def aggregate(games: list[dict]) -> dict:
+def load_champion_classes(path: Path) -> dict[str, dict]:
+    """Champion class tags and melee/ranged flag from Riot Data Dragon ``champion.json``.
+
+    Only ``name``, ``tags`` and attack range are used; no artwork. The file is
+    downloaded on demand into the git-ignored cache.
+    """
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with urlopen(DDRAGON_VERSIONS, timeout=30) as response:
+            version = json.load(response)[0]
+        with urlopen(DDRAGON_CHAMPIONS.format(version=version), timeout=30) as response:
+            path.write_bytes(response.read())
+    data = json.loads(path.read_text(encoding="utf-8"))["data"]
+    return {
+        champ["name"]: {"tags": champ["tags"], "ranged": champ["stats"]["attackrange"] > MELEE_RANGE_MAX}
+        for champ in data.values()
+    }
+
+
+def aggregate(games: list[dict], classes: dict[str, dict]) -> dict:
     end = games[-1]["t"]
     model, state = build_model(games)
 
@@ -239,6 +261,8 @@ def aggregate(games: list[dict]) -> dict:
                 "picks": defaultdict(lambda: {"n": 0, "w": 0, "byGame": defaultdict(int)}),
                 "firstPicks": defaultdict(int),
                 "firstPickGames": 0,
+                "order": {"first": [0, 0], "second": [0, 0]},
+                "rolePicks": defaultdict(lambda: defaultdict(lambda: defaultdict(int))),
                 "byGame": defaultdict(lambda: {"games": 0, "wins": 0, "comfort": 0, "novel": 0, "slots": 0}),
                 "macro": defaultdict(float),
                 "lastRoster": [],
@@ -254,7 +278,6 @@ def aggregate(games: list[dict]) -> dict:
         for action in game["draft"]:
             if action["type"] == "ban":
                 champions[action["champ"]]["bans"] += 1
-        by_id = {t["id"]: t for t in game["teams"]}
         for team in game["teams"]:
             opponent = next(t for t in game["teams"] if t["id"] != team["id"])
             entry = team_entry(team)
@@ -278,9 +301,13 @@ def aggregate(games: list[dict]) -> dict:
                     entry["bansAgainst"][action["champ"]] += 1
             own_picks = [a for a in game["draft"] if a["type"] == "pick" and a["team"] == team["id"]]
             # 2026 "First Selection" decouples side from pick order, so use draft order.
-            if own_picks and own_picks[0]["seq"] == FIRST_PICK_SEQ:
+            first_selection = bool(own_picks) and own_picks[0]["seq"] == FIRST_PICK_SEQ
+            if first_selection:
                 entry["firstPicks"][own_picks[0]["champ"]] += 1
                 entry["firstPickGames"] += 1
+            order = entry["order"]["first" if first_selection else "second"]
+            order[0] += 1
+            order[1] += int(team["won"])
 
             by_game = entry["byGame"][bucket]
             by_game["games"] += 1
@@ -291,6 +318,7 @@ def aggregate(games: list[dict]) -> dict:
                 pick["n"] += 1
                 pick["w"] += int(team["won"])
                 pick["byGame"][bucket] += 1
+                entry["rolePicks"][player["role"]][champ][bucket] += 1
                 champions[champ]["picks"] += 1
                 champions[champ]["wins"] += int(team["won"])
                 role_stat = champions[champ]["roles"][player["role"]]
@@ -334,7 +362,6 @@ def aggregate(games: list[dict]) -> dict:
             objectives = game.get("objectives") or {}
             for key in ("grubs", "dragons", "heralds", "barons"):
                 macro[key] += (objectives.get(key) or {}).get(team["id"], 0)
-        del by_id
 
     def finish_team(entry: dict) -> dict:
         macro = entry["macro"]
@@ -374,6 +401,14 @@ def aggregate(games: list[dict]) -> dict:
             },
             "firstPicks": dict(sorted(entry["firstPicks"].items(), key=lambda kv: -kv[1])),
             "firstPickGames": entry["firstPickGames"],
+            "order": {key: {"games": n, "wins": w} for key, (n, w) in entry["order"].items()},
+            "rolePicks": {
+                role: {
+                    champ: dict(buckets)
+                    for champ, buckets in sorted(champs.items(), key=lambda kv: -sum(kv[1].values()))
+                }
+                for role, champs in entry["rolePicks"].items()
+            },
             "byGame": by_game,
             "macro": {
                 "games": int(macro["games"]),
@@ -396,6 +431,7 @@ def aggregate(games: list[dict]) -> dict:
     total_games = len(games)
     for name, stat in sorted(champions.items()):
         roles = {role: {"n": n, "w": w} for role, (n, w) in stat["roles"].items()}
+        meta = classes.get(name, {})
         champion_rows[name] = {
             "picks": stat["picks"],
             "wins": stat["wins"],
@@ -403,11 +439,17 @@ def aggregate(games: list[dict]) -> dict:
             "presence": rate(stat["picks"] + stat["bans"], total_games),
             "roles": roles,
             "mainRole": max(roles, key=lambda r: roles[r]["n"]) if roles else None,
-            "rating": {
-                role: round(smoothed(*state.champ_role[(name, role)]), 4)
-                for role in roles
-            },
+            "rating": {role: round(smoothed(*state.champ_role[(name, role)]), 4) for role in roles},
+            "tags": meta.get("tags", []),
+            "ranged": meta.get("ranged"),
         }
+
+    repeats = 0
+    seen_in_series: dict[str, set[str]] = defaultdict(set)
+    for game in games:
+        picks = {a["champ"] for a in game["draft"] if a["type"] == "pick"}
+        repeats += int(bool(picks & seen_in_series[game["series_id"]]))
+        seen_in_series[game["series_id"]] |= picks
 
     for record in players.values():
         for stat in record["pool"].values():
@@ -426,7 +468,7 @@ def aggregate(games: list[dict]) -> dict:
             "to": end.date().isoformat(),
             "events": events,
             "patches": sorted({g["patch"] for g in games}, key=lambda p: [int(x) for x in p.split(".") if x.isdigit()]),
-            "fearlessRepeatRate": None,
+            "gamesRepeatingAnEarlierSeriesPick": repeats,
         },
         "params": {
             "recencyHalfLifeDays": RECENCY_HALF_LIFE_DAYS,
@@ -442,10 +484,11 @@ def aggregate(games: list[dict]) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--games", default=".cache/games.jsonl")
+    parser.add_argument("--champions", default=".cache/ddragon-champion.json")
     parser.add_argument("--out", default="app/public/data/snapshot.json")
     args = parser.parse_args(argv)
     games = load_games(Path(args.games))
-    snapshot = aggregate(games)
+    snapshot = aggregate(games, load_champion_classes(Path(args.champions)))
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

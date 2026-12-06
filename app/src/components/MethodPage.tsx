@@ -1,0 +1,116 @@
+import type { Snapshot } from '../core/types';
+import { Card, pct } from './ui';
+
+export function MethodPage({ snapshot }: { snapshot: Snapshot }) {
+  const m = snapshot.model;
+  const s = snapshot.source;
+  return (
+    <div className="method">
+      <Card title="Where the numbers come from">
+        <ol className="steps">
+          <li>
+            <strong>Stream the official GRID feeds.</strong> {s.series} League of Legends series ({s.events.length} events, {s.from} to {s.to}) are read line by line
+            from the compressed JSONL files. Only draft, kill, objective, structure and game-end events are parsed.
+          </li>
+          <li>
+            <strong>Rebuild each game.</strong> Picks and bans come from the final <code>draftActions</code>; rolled-back and invalid games are dropped, leaving{' '}
+            {s.games.toLocaleString('en-US')} games. All series in the data are Fearless: {s.gamesRepeatingAnEarlierSeriesPick} games re-use a champion picked earlier in
+            the same series.
+          </li>
+          <li>
+            <strong>Infer lanes.</strong> GRID lists players in no fixed lane order, so lanes are assigned jointly: each team's five players are matched to five lanes by
+            the best of 120 permutations, scoring how often the champion and the player appear in each lane, repeated until stable.
+          </li>
+          <li>
+            <strong>Aggregate.</strong> Team pick/ban counts by game number in the series, pick order (2026 First Selection separates side from first pick), player champion
+            pools with a {snapshot.params.recencyHalfLifeDays}-day recency half-life, and early-game context. Only these aggregates ship with the app.
+          </li>
+        </ol>
+      </Card>
+
+      <div className="grid two">
+        <Card title="Definitions">
+          <dl className="defs">
+            <dt>Comfort pool</dt>
+            <dd>Champions a player has played in 2+ official games, weighted by recency.</dd>
+            <dt>Open comfort weight</dt>
+            <dd>Share of that weight on champions still available in the current game (not Fearless-locked, not banned or picked).</dd>
+            <dt>Pool cliff</dt>
+            <dd>The first game in which open comfort weight falls under 50% if both teams keep spending their highest-weight comfort champion each game.</dd>
+            <dt>Ban</dt>
+            <dd>Denies a champion for one game. Bans do not carry over in Fearless.</dd>
+            <dt>Steal</dt>
+            <dd>Picking a champion the opponent relies on. The pick locks it for both teams for the rest of the series.</dd>
+            <dt>Save</dt>
+            <dd>One of our comfort champions that no current opponent player has in their pool, so it can wait for a later game.</dd>
+            <dt>Comfort pick / first-time pick</dt>
+            <dd>Pick by a player with 3+ / 0 earlier official games on that champion, counted in time order (no look-ahead).</dd>
+          </dl>
+        </Card>
+
+        <Card title="Draft edge: holdout check" subtitle={`Games from ${m.holdoutFrom} onward (${m.holdout.n} games), ratings built only from earlier games.`}>
+          <p className="small">
+            The estimate is not a trained model. It adds a fixed weight ({m.draftWeight}) on the summed, shrunk champion-in-lane win-rate gap to the standard Elo
+            expectation and the blue-side rate seen before the holdout ({pct(m.blueRateBeforeHoldout, 1)}).
+          </p>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Estimate</th>
+                <th>Accuracy</th>
+                <th>Brier score</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Team strength + side</td>
+                <td>{pct(m.holdoutEloOnly.accuracy, 1)}</td>
+                <td>{m.holdoutEloOnly.brier.toFixed(3)}</td>
+              </tr>
+              <tr>
+                <td>+ draft term (as shown in the planner)</td>
+                <td>{pct(m.holdout.accuracy, 1)}</td>
+                <td>{m.holdout.brier.toFixed(3)}</td>
+              </tr>
+            </tbody>
+          </table>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Predicted</th>
+                <th>Games</th>
+                <th>Mean predicted</th>
+                <th>Observed</th>
+              </tr>
+            </thead>
+            <tbody>
+              {m.holdout.calibration.map((c) => (
+                <tr key={c.from}>
+                  <td>
+                    {pct(c.from)}-{pct(c.to)}
+                  </td>
+                  <td>{c.games}</td>
+                  <td>{pct(c.predicted, 1)}</td>
+                  <td>{pct(c.observed, 1)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="small muted">
+            Honest reading: on this holdout the draft term does not beat team strength alone. Published draft-only models sit near 55-60%. Use the edge to compare
+            options inside one draft, not as a forecast.
+          </p>
+        </Card>
+      </div>
+
+      <Card title="Limits">
+        <ul className="limits">
+          <li>Official games only. Scrim pools are usually deeper; a coach should treat a pool cliff as the floor of what the opponent has shown on stage.</li>
+          <li>Small samples are labelled on every statement (n). Roster changes mid-season split a player's history across teams.</li>
+          <li>The GRID LoL feed has no ward events, so vision is not covered. Scuttle side is a proxy for jungle starting side.</li>
+          <li>Rule variations (who gets first selection after a loss) differ by league; the planner lets you set it per game.</li>
+        </ul>
+      </Card>
+    </div>
+  );
+}

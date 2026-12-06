@@ -4,6 +4,7 @@ import { Card, pct } from './ui';
 export function MethodPage({ snapshot }: { snapshot: Snapshot }) {
   const m = snapshot.model;
   const s = snapshot.source;
+  const cliff = snapshot.cliffBacktest;
   return (
     <div className="method">
       <Card title="Where the numbers come from">
@@ -26,6 +27,40 @@ export function MethodPage({ snapshot }: { snapshot: Snapshot }) {
             pools with a {snapshot.params.recencyHalfLifeDays}-day recency half-life, and early-game context. Only these aggregates ship with the app.
           </li>
         </ol>
+      </Card>
+
+      <Card
+        title="Does the pool cliff predict anything? Backtest on every series"
+        subtitle={`Each player's comfort pool is frozen at the start of the series; open share = part of it not yet locked by earlier games of that series. Split at ${pct(cliff.threshold)}.`}
+      >
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Player state when drafting</th>
+              <th>Player-games</th>
+              <th>Pick came from pre-series comfort pool</th>
+              <th>First-time pick (no earlier official game)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Open share {'>='} {pct(cliff.threshold)}</td>
+              <td>{cliff.open.playerGames.toLocaleString('en-US')}</td>
+              <td>{pct(cliff.open.comfortPickRate, 1)}</td>
+              <td>{pct(cliff.open.firstTimePickRate, 1)}</td>
+            </tr>
+            <tr>
+              <td>Past the cliff ({'<'} {pct(cliff.threshold)})</td>
+              <td>{cliff.past_cliff.playerGames.toLocaleString('en-US')}</td>
+              <td>{pct(cliff.past_cliff.comfortPickRate, 1)}</td>
+              <td>{pct(cliff.past_cliff.firstTimePickRate, 1)}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p className="small muted">
+          Past the cliff, players fall back to champions outside their proven pool far more often. That is the window a Fearless plan can aim at: force the cliff
+          early for the opponent's key player, and keep our own players above it.
+        </p>
       </Card>
 
       <div className="grid two">

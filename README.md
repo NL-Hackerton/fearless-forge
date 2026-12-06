@@ -1,0 +1,93 @@
+# Fearless Forge
+
+**Plan the whole Fearless series, not just the next draft.** A draft-preparation tool for League of Legends coaching staff (built for Cloud9 Kia's LCS staff) that turns official GRID match data into an opponent dossier, a Bo3/Bo5 Fearless series board, and a Ban / Steal / Save advisor that knows which champions each side will run out of first.
+
+- Live demo: https://nl-hackerton.github.io/fearless-forge/ (no login, runs in the browser)
+- Demo video: see the Devpost submission
+- Category: Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026, Category 2 (LoL): Macro Scouting & Draft Management System
+- License: MIT (code). GRID data is not included; see [Data and licensing](#data-and-licensing).
+
+## The problem
+
+Every 2025-2026 LCK, LEC, LTA and LCS series in the official data is Fearless: a champion picked in Game 1 is gone for both teams for the rest of the series. In those 1,697 games the share of picks that are a player's first official game on a champion rises from 24% in Game 1 to 33% in Game 5, and the share of proven comfort picks falls from 47% to 34%. A spreadsheet of pick/ban counts answers "what do they like?" but not "what will they have left in Game 4, and how do we get them there?".
+
+## What it does
+
+| View | Coaching question it answers |
+|---|---|
+| **Scout report** | What pick/ban tendencies repeat for this opponent, and how does their drafting shift from Game 1 to Games 3-5? Every statement shows its sample size (n) and a sample-strength label. |
+| **Player pools and pool cliffs** | How deep is each opponent player's proven pool (2+ official games, recency weighted), how much of it is melee vs. ranged, and in which game does it fall under 50% if both teams keep spending comfort picks? |
+| **Series planner** | A full Bo3/Bo5 Fearless board with the 2026 First Selection order (side and first pick chosen separately). Picks lock for both teams in later games; bans do not. Record results to roll into the next game; the loser gets first selection (editable). |
+| **Ban / Steal / Save advisor** | For the next step: *Ban* = deny for this game only; *Steal* = pick a champion the opponent relies on, which removes it for the rest of the series; *Save* = our comfort picks nobody on their roster plays, so they can wait; *Contested* = both teams play it, use it or lose it. Each line names the players and their game counts. |
+| **Draft edge** | Team strength (Elo), side and champion-in-lane form for the current draft, with a holdout check published on the Method page. Shown as a planning signal, not a forecast. |
+| **Export and share** | Copy a link that reproduces the exact plan, or download the plan as Markdown for the team doc. |
+| **Method & evidence** | Pipeline, definitions, the draft-edge holdout table, the pool-cliff backtest, and limits. |
+
+### Does the pool cliff mean anything?
+
+Backtest over every series in the data, with each player's pool frozen at the start of the series (no look-ahead):
+
+| Player state when drafting | Player-games | Pick from pre-series comfort pool | First-time pick |
+|---|---:|---:|---:|
+| Open comfort share at or above 50% | 13,787 | 68.1% | 16.9% |
+| Past the cliff (below 50%) | 1,618 | 42.0% | 33.9% |
+
+Past the cliff, players leave their proven pool far more often. That is the window a Fearless plan can aim at.
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[GRID series feeds<br/>745 .jsonl.zst files] -->|stream, filter 10 event types| B[extract.py<br/>one record per game]
+  B --> C[aggregate.py<br/>lane inference, Elo, pools,<br/>game-number splits, backtests]
+  C -->|aggregates only| D[snapshot.json]
+  D --> E[React app<br/>pure TypeScript core:<br/>fearless rules, pools, advisor, edge]
+```
+
+1. **Extract** (`pipeline/extract.py`): streams each compressed feed line by line and only parses envelopes that carry draft, kill, objective, structure, Scuttle Crab or game-end events. Drafts come from the final `draftActions`; rolled-back games (`series-!started-game`) and invalid sessions are dropped. 745 series run in about 7 seconds on a laptop.
+2. **Aggregate** (`pipeline/aggregate.py`):
+   - Lane inference: GRID does not list players in lane order, so each team's five players are matched to lanes by the best of 120 permutations using champion-lane and player-lane frequencies, iterated until stable.
+   - First Selection: since 2026 side and first pick are chosen separately, so pick order is read from the draft sequence (verified on all 1,683 complete drafts), not from side.
+   - Team splits by game number in the series, ban phases, first-pick openers, respect bans, early-game context (first dragon/tower/blood, void grubs, first Scuttle Crab side as a proxy for jungle start).
+   - Player pools with a 120-day recency half-life; "comfort" and "first-time" counted in time order.
+   - Draft edge: standard Elo expectation plus a fixed weight on summed, shrunk champion-in-lane win rates plus the blue-side rate. Nothing is trained; the holdout table is published. On the latest 20% of games the draft term does not beat team strength alone (63.2% vs 65.9% accuracy), and the app says so.
+3. **App** (`app/`): React 19 + TypeScript + Vite. All rules and scoring live in a framework-free core (`app/src/core`) covered by Vitest; the UI only renders it. Plans are encoded in the URL, so there is no server.
+
+## JetBrains tools: what each one did
+
+| Tool | What it did in this project |
+|---|---|
+| **PyCharm 2026.3** (free tier) | Project model in `.idea/` (Python 3.15 SDK, source and excluded folders), shared run configurations for the whole workflow (`Extract GRID feeds` with the `STL_DATA_DIR` variable, `Aggregate snapshot` chained to it, `pytest: pipeline`, `Web: tests (vitest)`, `Web: build`), and a project inspection profile. PyCharm's inspection engine was run headlessly on the pipeline after each change; the first run reported 21 findings (shadowed names in nested closures, unchecked optionals, untyped CSV loaders, a PEP 8 slice), the pipeline was refactored until the run came back clean. Reports: [`docs/jetbrains/`](docs/jetbrains/). |
+
+More detail on how AI coding agents and the IDE were combined: [AI_SHOWCASE.md](AI_SHOWCASE.md).
+
+## Run it
+
+Prebuilt aggregates are committed, so the app runs without the GRID data:
+
+```bash
+cd app
+npm install
+npm run dev        # or: npm run build && npm run preview
+npm test           # core rules, pools, advisor, share links
+```
+
+Rebuild the snapshot from the official data (Python 3.14+; on older versions `pip install zstandard`):
+
+```bash
+git clone --filter=blob:none --sparse https://github.com/cloud9esports/stl-hackathon-2026-grid-starter.git ../stl-hackathon-2026-grid-starter
+(cd ../stl-hackathon-2026-grid-starter && git sparse-checkout set lol meta)
+python3 pipeline/extract.py --data ../stl-hackathon-2026-grid-starter --out .cache/games.jsonl
+python3 pipeline/aggregate.py --games .cache/games.jsonl --out app/public/data/snapshot.json
+python3 -m pytest pipeline     # synthetic feed, no licensed data needed
+```
+
+In PyCharm, open this folder and use the shared run configurations instead.
+
+## Data and licensing
+
+- GRID event feeds are licensed for this hackathon only. They are never committed: `.gitignore` covers the data repo, `*.zst`, `*.jsonl` and the `.cache/` folder with the per-game extract. `app/public/data/snapshot.json` contains aggregate statistics only (counts, rates, ratings, sample sizes) and cannot be used to rebuild the feeds.
+- No model is trained on the data. The snapshot will be taken offline at the end of the hackathon period, as the data license requires.
+- Champion classes (`tags`) and melee/ranged come from Riot Data Dragon `champion.json`, downloaded at build time into the ignored cache. No Riot artwork is used; champions are shown by name.
+
+Fearless Forge isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc. Match data provided by GRID.

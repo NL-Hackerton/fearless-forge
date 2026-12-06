@@ -209,6 +209,62 @@ def recency_weight(when: datetime, end: datetime) -> float:
     return 0.5 ** (days / RECENCY_HALF_LIFE_DAYS)
 
 
+def cliff_backtest(games: list[dict], comfort_min_games: int = 2, threshold: float = 0.5) -> dict:
+    """Check the pool-cliff idea against what players actually picked.
+
+    For every player in every game, the comfort pool is frozen at the start of the
+    series (champions with ``comfort_min_games``+ earlier official games, recency
+    weighted), and the open share is the part of it not yet locked by earlier games of
+    the same series. Players are split at ``threshold``; for each side we report how
+    often the actual pick came from the pre-series comfort pool and how often it was a
+    champion the player had never played in an official game.
+    """
+    history: dict[str, dict[str, list[datetime]]] = defaultdict(lambda: defaultdict(list))
+    by_series: dict[str, list[dict]] = defaultdict(list)
+    for game in games:
+        by_series[game["series_id"]].append(game)
+    buckets = {"open": [0, 0, 0], "past_cliff": [0, 0, 0]}  # player-games, comfort picks, first-time picks
+    for series in sorted(by_series.values(), key=lambda gs: gs[0]["t"]):
+        series.sort(key=lambda g: g["game_number"])
+        start = series[0]["t"]
+        pools = {}
+        for game in series:
+            for team in game["teams"]:
+                for player in team["players"]:
+                    if player["id"] not in pools:
+                        played = history[player["id"]]
+                        pools[player["id"]] = {
+                            champ: sum(recency_weight(when, start) for when in dates)
+                            for champ, dates in played.items()
+                            if len(dates) >= comfort_min_games
+                        }
+        locked: set[str] = set()
+        for game in series:
+            for team in game["teams"]:
+                for player in team["players"]:
+                    pool = pools[player["id"]]
+                    total = sum(pool.values())
+                    if total == 0:
+                        continue
+                    share = sum(w for champ, w in pool.items() if champ not in locked) / total
+                    bucket = buckets["past_cliff" if share < threshold else "open"]
+                    bucket[0] += 1
+                    bucket[1] += int(player["champ"] in pool)
+                    bucket[2] += int(not history[player["id"]][player["champ"]])
+            locked |= {player["champ"] for team in game["teams"] for player in team["players"]}
+        for game in series:
+            for team in game["teams"]:
+                for player in team["players"]:
+                    history[player["id"]][player["champ"]].append(game["t"])
+    return {
+        "threshold": threshold,
+        **{
+            name: {"playerGames": n, "comfortPickRate": rate(c, n), "firstTimePickRate": rate(f, n)}
+            for name, (n, c, f) in buckets.items()
+        },
+    }
+
+
 def rate(numerator: float, denominator: float) -> float | None:
     return round(numerator / denominator, 4) if denominator else None
 
@@ -476,6 +532,7 @@ def aggregate(games: list[dict], classes: dict[str, dict]) -> dict:
             "comfortMinGames": COMFORT_MIN_GAMES,
         },
         "model": model,
+        "cliffBacktest": cliff_backtest(games),
         "champions": champion_rows,
         "teams": {tid: finish_team(entry, state.elo[tid]) for tid, entry in teams.items()},
         "players": players,

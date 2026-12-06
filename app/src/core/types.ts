@@ -32,6 +32,12 @@ export interface EdgeModel {
   holdoutEloOnly: Evaluation;
 }
 
+export interface CliffBucket {
+  playerGames: number;
+  comfortPickRate: number;
+  firstTimePickRate: number;
+}
+
 export interface ChampionStat {
   picks: number;
   wins: number;
@@ -114,6 +120,11 @@ export interface Snapshot {
   };
   params: { recencyHalfLifeDays: number; comfortMinGames: number };
   model: EdgeModel;
+  cliffBacktest: {
+    threshold: number;
+    open: CliffBucket;
+    past_cliff: CliffBucket;
+  };
   champions: Record<string, ChampionStat>;
   teams: Record<string, Team>;
   players: Record<string, Player>;

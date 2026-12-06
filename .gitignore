@@ -8,3 +8,4 @@ stl-hackathon-2026-grid-starter/
 node_modules/
 dist/
 .venv/
+.junie/

@@ -20,4 +20,4 @@ Fearless Forge treats a Fearless series as one resource-allocation problem inste
 
 ## Limits
 
-No Cloud9 staff member has evaluated the tool yet; the impact case rests on the backtest and the case study. Official games only (scrim pools are deeper); no ward events exist in the LoL feed, so vision is out of scope; first-selection rules after a loss differ by league and are editable per game.
+No Cloud9 staff member has evaluated the tool yet; the impact case rests on the backtest and the case study. Official games only by default; staff can add their own scrim games in the browser, which stay local; no ward events exist in the LoL feed, so vision is out of scope; first-selection rules after a loss differ by league and are editable per game.

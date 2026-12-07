@@ -12,6 +12,7 @@ import {
   type SeriesState,
 } from './fearless';
 import { comfortPool, coverage, projectCliffs } from './pools';
+import { mergeScrims, parseScrims } from './scrims';
 import { decodeSeries, encodeSeries, scoutMarkdown } from './share';
 import type { ChampionStat, Player, Role, Snapshot } from './types';
 
@@ -180,5 +181,23 @@ describe('scout export', () => {
     );
     expect(md).toContain('- **Most repeated ban.** They ban X. (n = 40 games)');
     expect(md).toContain('| P1 | top | Gnar (5, 3W) | Game 3 |');
+  });
+});
+
+describe('scrim import', () => {
+  it('parses lines, rejects bad ones and merges games into the matching roster player', () => {
+    const known = new Set(Object.keys(champions));
+    const parsed = parseScrims('# comment\nt-top, aatrox, 4, 3\nt-top, Unknown, 2\nnobody, Gnar, 1\nbad line', known);
+    expect(parsed.rows).toEqual([
+      { player: 't-top', champion: 'Aatrox', games: 4, wins: 3 },
+      { player: 'nobody', champion: 'Gnar', games: 1, wins: 0 },
+    ]);
+    expect(parsed.errors).toHaveLength(2);
+    const top = player('t-top', 'top', { Aatrox: 2, Gnar: 1 });
+    const merged = mergeScrims([top], parsed.rows);
+    expect(merged.unmatched).toEqual(['nobody']);
+    expect(merged.players[0].pool.Aatrox).toMatchObject({ n: 6, w: 4, weight: 6 });
+    expect(top.pool.Aatrox.n).toBe(2); // input is not mutated
+    expect(comfortPool(merged.players[0], champions).map((c) => c.champion)).toEqual(['Aatrox']);
   });
 });

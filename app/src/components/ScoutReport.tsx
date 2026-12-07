@@ -10,18 +10,30 @@ import { Card, Meter, RoleTag, SampleChip, pct } from './ui';
 const BUCKETS: GameBucket[] = ['1', '2', '3', '4', '5'];
 const SMALL_SAMPLE_GAMES = 30;
 
+export interface ScrimStatus {
+  rows: number;
+  errors: string[];
+  unmatched: string[];
+}
+
 export function ScoutReport({
   snapshot,
   team,
   us,
   roster,
   onPlan,
+  scrimText,
+  onScrimText,
+  scrimStatus,
 }: {
   snapshot: Snapshot;
   team: Team;
   us: Team | undefined;
   roster: { us: Player[]; them: Player[] };
   onPlan: () => void;
+  scrimText: string;
+  onScrimText: (text: string) => void;
+  scrimStatus: ScrimStatus;
 }) {
   const insights = useMemo(() => teamInsights(team), [team]);
   const cliffs = useMemo(
@@ -103,6 +115,25 @@ export function ScoutReport({
             <PlayerCard key={player.id} player={player} snapshot={snapshot} cliff={cliffs.get(player.id)} />
           ))}
         </div>
+      </Card>
+
+      <Card
+        title="Add scrim games (stays in this browser)"
+        subtitle="Official games understate real pools. Paste one line per player and champion: player, champion, games[, wins]. Pools, cliffs and the advisor update immediately for both teams. Nothing is uploaded; the text is kept in this browser only."
+      >
+        <textarea
+          className="scrim-input"
+          rows={5}
+          value={scrimText}
+          placeholder={`# player, champion, games, wins\n${roster.them[0]?.name ?? 'Player'}, Aatrox, 6, 4`}
+          onChange={(e) => onScrimText(e.target.value)}
+          aria-label="Scrim games"
+        />
+        <p className="small muted">
+          {scrimStatus.rows} scrim line{scrimStatus.rows === 1 ? '' : 's'} applied.
+          {scrimStatus.unmatched.length > 0 && ` Not on either roster: ${scrimStatus.unmatched.join(', ')}.`}
+          {scrimStatus.errors.length > 0 && ` ${scrimStatus.errors.slice(0, 3).join(' ')}`}
+        </p>
       </Card>
 
       <Card title="Supporting macro context" subtitle="Derived from GRID event feeds (kills, objectives, structures). Context for draft choices, not a full macro review.">
@@ -278,7 +309,7 @@ function PlayerCard({ player, snapshot, cliff }: { player: Player; snapshot: Sna
           <li key={c.champion}>
             <span>{c.champion}</span>
             <span className="muted small">
-              {c.games}g {c.wins}-{c.games - c.wins} &middot; {c.last.slice(0, 7)}
+              {c.games}g {c.wins}-{c.games - c.wins} &middot; {c.last === 'scrim' ? 'scrim only' : c.last.slice(0, 7)}
             </span>
           </li>
         ))}

@@ -20,6 +20,7 @@ Every 2025-2026 LCK, LEC, LTA and LCS series in the official data is Fearless: a
 | **Series planner** | A full Bo3/Bo5 Fearless board with the 2026 First Selection order (side and first pick chosen separately). Picks lock for both teams in later games; bans do not. Record results to roll into the next game; the loser gets first selection (editable). |
 | **Ban / Steal / Save advisor** | For the next step: *Ban* = deny for this game only; *Steal* = pick a champion the opponent relies on, which removes it for the rest of the series; *Save* = our comfort picks nobody on their roster plays, so they can wait; *Contested* = both teams play it, use it or lose it. Each line names the players and their game counts. |
 | **Lane form and team strength** | Side by side for the current draft: the team-strength expectation (Elo and side) and, per lane, each pick's champion-in-lane form and how many official games the player has on it ("first time" is flagged). Not merged into a single win %, because on the holdout a draft term did not beat team strength alone. |
+| **Scrim games (local only)** | Official games understate real pools. Paste "player, champion, games, wins" lines for either team; pools, cliffs and the advisor update immediately. The text stays in the browser's local storage and is never uploaded. |
 | **Export and share** | Scout report and series plan as Markdown for the staff document; a share link reproduces the exact plan. Small samples get a banner. |
 | **Method & evidence** | Pipeline, definitions, the holdout table, the pool-cliff backtest with threshold sensitivity, and limits. |
 
@@ -60,7 +61,8 @@ What the five series show consistently is where pools run out (Games 3-5) and th
 | **Lane form and team strength** | **Small-sample warning** |
 | ![Lane form card](docs/screenshots/lane-form.png) | ![Small-sample banner](docs/screenshots/small-sample.png) |
 
-Phone width: ![Mobile scout report](docs/screenshots/mobile.png)
+| **Scrim games merged into pools (example input)** | **Phone width** |
+| ![Scrim import](docs/screenshots/scrims.png) | ![Mobile scout report](docs/screenshots/mobile.png) |
 
 ### A coach's walkthrough
 
@@ -105,7 +107,7 @@ flowchart LR
 
 | Tool | What it did in this project |
 |---|---|
-| **PyCharm 2026.3** (free tier) | Project model in `.idea/` (Python 3.15 SDK, source and excluded folders), shared run configurations for the whole workflow (`Extract GRID feeds` with the `STL_DATA_DIR` variable, `Aggregate snapshot` chained to it, `pytest: pipeline`, `Web: tests (vitest)`, `Web: build`), and a project inspection profile. PyCharm's inspection engine was run headlessly on the pipeline after each change; the first run reported 21 findings (shadowed names in nested closures, unchecked optionals, untyped CSV loaders, a PEP 8 slice), the pipeline was refactored until the run came back clean. A later whole-project run (Python, TypeScript, CSS, HTML, Markdown) went from 17 findings to 0, which led to replacing string-built CSS state classes with data attributes. Reports: [`docs/jetbrains/`](docs/jetbrains/). |
+| **PyCharm 2026.3** (free tier) | **Project model:** `.idea/` with the Python 3.15 SDK and source/excluded folders. **Run configurations** for the whole workflow: `Extract GRID feeds` (with `STL_DATA_DIR`), `Aggregate snapshot` chained to it, `pytest: pipeline`, `Web: tests (vitest)`, `Web: build`. **Inspections as the reviewer:** a shared inspection profile, run headlessly after each change. The pipeline went from 21 findings to 0 (shadowed names, unchecked optionals, untyped loaders, a PEP 8 slice). A later whole-project run over Python, TypeScript, CSS, HTML and Markdown went from 17 findings to 0 and led to replacing string-built CSS state classes with data attributes. Reports: [`docs/jetbrains/`](docs/jetbrains/). |
 
 More detail on how AI coding agents and the IDE were combined: [AI_SHOWCASE.md](AI_SHOWCASE.md).
 

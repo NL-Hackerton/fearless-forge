@@ -44,4 +44,4 @@ Later the same loop was run on the **whole project** (Python, TypeScript/React, 
 
 ## Result
 
-A working tool built end to end in a short window, with a pipeline that PyCharm's inspections pass cleanly, 16 automated tests (6 pytest, 10 Vitest), and every tool step reproducible from the shared run configurations.
+A working tool built end to end in a short window, with a pipeline that PyCharm's inspections pass cleanly, 17 automated tests (6 pytest, 11 Vitest), and every tool step reproducible from the shared run configurations.

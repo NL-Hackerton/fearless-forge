@@ -219,3 +219,4 @@ main { display: grid; gap: 16px; }
 .sample-warning { border: 1px solid #5a4520; background: #2a2110; color: var(--warn); border-radius: 10px; padding: 10px 14px; font-size: 0.9rem; }
 .hero-actions { display: grid; gap: 8px; }
 .insight p { font-size: 0.95rem; }
+.scrim-input { width: 100%; font: 0.88rem ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; resize: vertical; }

@@ -3,10 +3,12 @@ import { advise } from '../core/advisor';
 import { newSeries } from '../core/fearless';
 import { mmss, teamInsights } from '../core/insights';
 import { CLIFF_THRESHOLD, comfortPool, coverage, projectCliffs, type CliffProjection } from '../core/pools';
+import { downloadText, scoutMarkdown } from '../core/share';
 import type { GameBucket, Player, Snapshot, Team } from '../core/types';
 import { Card, Meter, RoleTag, SampleChip, pct } from './ui';
 
 const BUCKETS: GameBucket[] = ['1', '2', '3', '4', '5'];
+const SMALL_SAMPLE_GAMES = 30;
 
 export function ScoutReport({
   snapshot,
@@ -28,6 +30,16 @@ export function ScoutReport({
   );
   const leagueTeams = Object.values(snapshot.teams).filter((t) => t.leagues.some((l) => team.leagues.includes(l)) && t.games >= 10);
   const eloRank = [...leagueTeams].sort((a, b) => b.elo - a.elo).findIndex((t) => t.id === team.id) + 1;
+  const exportReport = () =>
+    downloadText(
+      `scout-${team.name}.md`,
+      scoutMarkdown(
+        snapshot,
+        team,
+        insights,
+        roster.them.map((p) => ({ name: p.name, role: p.role, pool: comfortPool(p, snapshot.champions), cliffGame: cliffs.get(p.id)?.cliffGame ?? null })),
+      ),
+    );
 
   return (
     <div className="scout">
@@ -46,11 +58,20 @@ export function ScoutReport({
             <Stat label="Blue / Red" value={`${pct(team.sides.blue.wins / Math.max(team.sides.blue.games, 1))} / ${pct(team.sides.red.wins / Math.max(team.sides.red.games, 1))}`} sub={`${team.sides.blue.games} / ${team.sides.red.games} games`} />
             <Stat label="With first pick" value={pct(team.order.first.wins / Math.max(team.order.first.games, 1))} sub={`${team.order.first.games} games`} />
           </div>
-          <button className="primary" onClick={onPlan}>
-            Plan a Fearless series vs {team.name} &rarr;
-          </button>
+          <div className="hero-actions">
+            <button className="primary" onClick={onPlan}>
+              Plan a Fearless series vs {team.name} &rarr;
+            </button>
+            <button onClick={exportReport}>Export scout report (.md)</button>
+          </div>
         </div>
       </Card>
+
+      {team.games < SMALL_SAMPLE_GAMES && (
+        <p className="sample-warning" role="status">
+          Small sample: {team.name} has only {team.games} official games in the data. Treat every tendency below as a hint, not a pattern.
+        </p>
+      )}
 
       <GamePlan snapshot={snapshot} team={team} us={us} roster={roster} cliffs={cliffs} />
 

@@ -20,7 +20,7 @@ import {
   type SeriesState,
 } from '../core/fearless';
 import { CLIFF_THRESHOLD, comfortPool, coverage, projectCliffs } from '../core/pools';
-import { encodeSeries, seriesMarkdown } from '../core/share';
+import { downloadText, encodeSeries, seriesMarkdown } from '../core/share';
 import type { Player, Role, Snapshot } from '../core/types';
 import { ROLES } from '../core/types';
 import { Card, Meter, RoleTag, pct } from './ui';
@@ -101,14 +101,7 @@ export function SeriesPlanner({
     setNotice('Share link copied. Anyone with the link sees this exact plan.');
   };
 
-  const download = () => {
-    const blob = new Blob([seriesMarkdown(snapshot, series, roster)], { type: 'text/markdown' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `fearless-plan-${teamName('us')}-vs-${teamName('them')}.md`.replace(/\s+/g, '-');
-    link.click();
-    URL.revokeObjectURL(link.href);
-  };
+  const download = () => downloadText(`fearless-plan-${teamName('us')}-vs-${teamName('them')}.md`, seriesMarkdown(snapshot, series, roster));
 
   const addGame = () => {
     if (series.games.length >= series.bestOf || seriesOver(series)) return;
@@ -296,19 +289,53 @@ export function SeriesPlanner({
             <PoolStatus title={teamName('us')} players={roster.us} snapshot={snapshot} unavailable={unavailableNow} projections={projections} startGame={current + 2} />
           </Card>
 
-          <Card title="Draft edge (experimental)" subtitle="Team strength (Elo), side, and champion-in-lane form. On recent holdout games the draft term does not beat team strength alone; use it to compare options, not as a forecast.">
-            <div className="edge">
-              <div className="edge-bar">
-                <div className="edge-us" style={{ width: `${edge.probability * 100}%` }}>
-                  {teamName('us')} {pct(edge.probability)}
-                </div>
-                <div className="edge-them">{pct(1 - edge.probability)}</div>
-              </div>
-              <p className="small muted">
-                Before picks: {pct(edge.baseline)}. Draft term {edge.draftGap >= 0 ? '+' : ''}
-                {(edge.draftGap * 100).toFixed(1)} pts summed lane form ({edge.picksRated} picks rated). Holdout check on the Method page.
-              </p>
-            </div>
+          <Card
+            title="Lane form and team strength"
+            subtitle="Champion-in-lane form from all official games (shrunk win rate vs. 50%) and how often the player has played the pick. Shown side by side, not merged into a win %: on the holdout a draft term did not beat team strength alone (Method page)."
+          >
+            <p className="small">
+              Team strength and side: <strong>{teamName('us')} {pct(edge.baseline)}</strong> expected before draft (Elo gap {edge.eloGap >= 0 ? '+' : ''}
+              {Math.round(edge.eloGap)}). Summed lane form gap: <strong>{edge.draftGap >= 0 ? '+' : ''}{(edge.draftGap * 100).toFixed(1)} pts</strong>.
+            </p>
+            <table className="table lanes">
+              <thead>
+                <tr>
+                  <th>Lane</th>
+                  <th>{teamName('us')}</th>
+                  <th>{teamName('them')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {edge.lanes.map((lane) => (
+                  <tr key={lane.role}>
+                    <td>
+                      <RoleTag role={lane.role} />
+                    </td>
+                    {(['us', 'them'] as const).map((who) => {
+                      const side = lane[who];
+                      return (
+                        <td key={who}>
+                          {side ? (
+                            <>
+                              {side.champion}{' '}
+                              <span className={side.rating >= 0 ? 'pos small' : 'neg small'}>
+                                {side.rating >= 0 ? '+' : ''}
+                                {(side.rating * 100).toFixed(1)}
+                              </span>{' '}
+                              <span className={side.playerGames === 0 ? 'neg small' : 'muted small'}>
+                                {side.playerGames === 0 ? 'first time' : `${side.playerGames}g`}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="muted small">-</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </Card>
 
           <Card title="Fearless locks" subtitle="Picked in earlier games: unavailable to both teams.">

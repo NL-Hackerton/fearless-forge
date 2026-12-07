@@ -1,5 +1,5 @@
 import { DRAFT_ORDER, ownerOf, type GameDraft } from './fearless';
-import type { Player, Role, Snapshot } from './types';
+import { ROLES, type Player, type Role, type Snapshot } from './types';
 
 export interface EdgeBreakdown {
   /** Probability that "us" wins this game, 0..1. */
@@ -9,6 +9,7 @@ export interface EdgeBreakdown {
   eloGap: number;
   draftGap: number;
   picksRated: number;
+  lanes: LaneMatchup[];
 }
 
 function logistic(x: number): number {
@@ -61,11 +62,14 @@ export function draftEdge(
     const champion = game.actions[i];
     if (step.type === 'pick' && champion) picks[ownerOf(step, game)].push(champion);
   });
+  const lanes: LaneMatchup[] = ROLES.map((role) => ({ role, us: null, them: null }));
   const draftScore = (who: 'us' | 'them') => {
-    const lanes = assignLanes(picks[who], roster[who], snapshot);
     let total = 0;
-    lanes.forEach((role, champion) => {
-      total += snapshot.champions[champion]?.rating[role] ?? 0;
+    assignLanes(picks[who], roster[who], snapshot).forEach((role, champion) => {
+      const rating = snapshot.champions[champion]?.rating[role] ?? 0;
+      const player = roster[who].find((p) => p.role === role);
+      lanes[ROLES.indexOf(role)][who] = { champion, rating, playerGames: player?.pool[champion]?.n ?? 0 };
+      total += rating;
     });
     return total;
   };
@@ -79,5 +83,20 @@ export function draftEdge(
     eloGap,
     draftGap,
     picksRated: picks.us.length + picks.them.length,
+    lanes,
   };
+}
+
+export interface LaneSide {
+  champion: string;
+  /** Shrunk champion-in-lane win rate minus 50%, from all official games. */
+  rating: number;
+  /** Official games the lane's roster player has on this champion. */
+  playerGames: number;
+}
+
+export interface LaneMatchup {
+  role: Role;
+  us: LaneSide | null;
+  them: LaneSide | null;
 }

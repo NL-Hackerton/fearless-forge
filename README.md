@@ -19,9 +19,9 @@ Every 2025-2026 LCK, LEC, LTA and LCS series in the official data is Fearless: a
 | **Player pools and pool cliffs** | How deep is each opponent player's proven pool (2+ official games, recency weighted), how much of it is melee vs. ranged, and in which game does it fall under 50% if both teams keep spending comfort picks? |
 | **Series planner** | A full Bo3/Bo5 Fearless board with the 2026 First Selection order (side and first pick chosen separately). Picks lock for both teams in later games; bans do not. Record results to roll into the next game; the loser gets first selection (editable). |
 | **Ban / Steal / Save advisor** | For the next step: *Ban* = deny for this game only; *Steal* = pick a champion the opponent relies on, which removes it for the rest of the series; *Save* = our comfort picks nobody on their roster plays, so they can wait; *Contested* = both teams play it, use it or lose it. Each line names the players and their game counts. |
-| **Draft edge** | Team strength (Elo), side and champion-in-lane form for the current draft, with a holdout check published on the Method page. Shown as a planning signal, not a forecast. |
-| **Export and share** | Copy a link that reproduces the exact plan, or download the plan as Markdown for the team doc. |
-| **Method & evidence** | Pipeline, definitions, the draft-edge holdout table, the pool-cliff backtest, and limits. |
+| **Lane form and team strength** | Side by side for the current draft: the team-strength expectation (Elo and side) and, per lane, each pick's champion-in-lane form and how many official games the player has on it ("first time" is flagged). Not merged into a single win %, because on the holdout a draft term did not beat team strength alone. |
+| **Export and share** | Scout report and series plan as Markdown for the staff document; a share link reproduces the exact plan. Small samples get a banner. |
+| **Method & evidence** | Pipeline, definitions, the holdout table, the pool-cliff backtest with threshold sensitivity, and limits. |
 
 ### Does the pool cliff mean anything?
 
@@ -35,6 +35,26 @@ Backtest over every series in the data, with each player's pool frozen at the st
 Past the cliff, players leave their proven pool far more often. That is the window a Fearless plan can aim at.
 
 Threshold sensitivity: at a 40% line the comfort-pick rate is 67.5% vs 31.3% past the cliff (n = 891); at 60% it is 68.5% vs 50.4% (n = 2,668).
+
+### Case study: Cloud9 Kia's 2026 LCS playoff series
+
+The pool cliff shows up in Cloud9 Kia's own deciding games (each player's pool frozen at the start of the series, official games only):
+
+| Series (2026) | Result | Players past the cliff and what they picked |
+|---|---|---|
+| Split 3 Playoffs vs LYON, Oct 3 | LYON 3-1 | Game 3: Cloud9's bot laner, at 41% of his comfort pool, picked Cassiopeia (1 earlier game) and the mid laner Vex (first official game). Game 4: the bot laner played Aphelios (first official game). LYON's top laner also went off-pool (Garen) while their support stayed on a 10-game pick. |
+| Split 2 Playoffs vs FlyQuest, May 23 | Cloud9 3-2 | Game 5: FlyQuest's top laner was down to 14% of his pool and played Akali (first official game), their support Renata Glasc (1 game). Cloud9 had four players past the cliff too, but three of them were still on proven picks (Gnar 16 games, Alistar 16, Jhin 5). |
+| Split 1 Playoffs vs LYON, Mar 1 | LYON 3-1 | Game 4: Cloud9's top laner at 19% of his pool (Rek'Sai, 2 games) and mid laner on Ryze (1 game). |
+
+Observed, not causal: the deciding games are where pools run out, and the side that still has proven picks left looks better placed. That is what the series planner and the pool meters are built to manage.
+
+### Screenshots
+
+| Scout report | Series planner |
+|---|---|
+| ![Scout report](docs/screenshots/scout.png) | ![Series planner](docs/screenshots/planner.png) |
+| **Player pools and cliffs** | **Method and evidence** |
+| ![Player pools](docs/screenshots/pools.png) | ![Method page](docs/screenshots/method.png) |
 
 ### A coach's walkthrough
 
@@ -72,7 +92,7 @@ flowchart LR
    - First Selection: since 2026 side and first pick are chosen separately, so pick order is read from the draft sequence (verified on all 1,683 complete drafts), not from side.
    - Team splits by game number in the series, ban phases, first-pick openers, respect bans, early-game context (first dragon/tower/blood, void grubs, first Scuttle Crab side as a proxy for jungle start).
    - Player pools with a 120-day recency half-life; "comfort" and "first-time" counted in time order.
-   - Draft edge: standard Elo expectation plus a fixed weight on summed, shrunk champion-in-lane win rates plus the blue-side rate. Nothing is trained; the holdout table is published. On the latest 20% of games the draft term does not beat team strength alone (63.2% vs 65.9% accuracy), and the app says so.
+   - Team strength and lane form: the standard Elo expectation plus the blue-side rate gives the team-strength number; each pick's shrunk champion-in-lane win rate gives the lane form. An earlier version merged both into one win %, but on the latest 20% of games that merged number did not beat team strength alone (63.2% vs 65.9% accuracy), so the planner now shows them side by side. Nothing is trained; the holdout table is on the Method page.
 3. **App** (`app/`): React 19 + TypeScript + Vite. All rules and scoring live in a framework-free core (`app/src/core`) covered by Vitest; the UI only renders it. Plans are encoded in the URL, so there is no server.
 
 ## JetBrains tools: what each one did

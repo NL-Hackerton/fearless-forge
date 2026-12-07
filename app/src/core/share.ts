@@ -61,10 +61,51 @@ export function seriesMarkdown(snapshot: Snapshot, series: SeriesState, roster: 
       `- ${name(series.them)} bans: ${bansOf(game, 'them').join(', ') || '-'}`,
       `- ${name(series.us)} picks: ${picksOf(game, 'us').join(', ') || '-'}`,
       `- ${name(series.them)} picks: ${picksOf(game, 'them').join(', ') || '-'}`,
-      `- Draft edge estimate: ${Math.round(edge.probability * 100)}% (team strength and side alone: ${Math.round(edge.baseline * 100)}%)`,
+      `- Team strength and side: ${name(series.us)} ${Math.round(edge.baseline * 100)}% before draft; summed lane form gap ${edge.draftGap >= 0 ? '+' : ''}${(edge.draftGap * 100).toFixed(1)} pts`,
       `- Result: ${game.winner ? (game.winner === 'us' ? name(series.us) : name(series.them)) + ' won' : 'not played'}`,
       '',
     );
   });
   return lines.join('\n');
+}
+
+/** The scout report as Markdown, for the staff document. */
+export function scoutMarkdown(
+  snapshot: Snapshot,
+  team: { name: string; games: number; series: number; firstSeen: string; lastSeen: string },
+  insights: { title: string; text: string; sample: string }[],
+  players: { name: string; role: string; pool: { champion: string; games: number; wins: number }[]; cliffGame: number | null }[],
+): string {
+  const lines = [
+    `# Scout report: ${team.name}`,
+    '',
+    `${team.series} series, ${team.games} games, ${team.firstSeen} to ${team.lastSeen}. Source: GRID official data, ${snapshot.source.from} to ${snapshot.source.to}.`,
+    '',
+    '## Tendencies',
+    '',
+    ...insights.map((i) => `- **${i.title}.** ${i.text} (n = ${i.sample})`),
+    '',
+    '## Player pools',
+    '',
+    '| Player | Lane | Top comfort picks (games, wins) | Projected pool cliff |',
+    '|---|---|---|---|',
+    ...players.map(
+      (p) =>
+        `| ${p.name} | ${p.role} | ${p.pool
+          .slice(0, 5)
+          .map((c) => `${c.champion} (${c.games}, ${c.wins}W)`)
+          .join(', ')} | ${p.cliffGame ? `Game ${p.cliffGame}` : 'none in five games'} |`,
+    ),
+    '',
+  ];
+  return lines.join('\n');
+}
+
+/** Trigger a browser download of a text file. */
+export function downloadText(filename: string, text: string, type = 'text/markdown'): void {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([text], { type }));
+  link.download = filename.replace(/\s+/g, '-');
+  link.click();
+  URL.revokeObjectURL(link.href);
 }

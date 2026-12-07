@@ -90,10 +90,10 @@ export function MethodPage({ snapshot }: { snapshot: Snapshot }) {
           </dl>
         </Card>
 
-        <Card title="Draft edge: holdout check" subtitle={`Games from ${m.holdoutFrom} onward (${m.holdout.n} games), ratings built only from earlier games.`}>
+        <Card title="Why the planner shows no single win %" subtitle={`Holdout: games from ${m.holdoutFrom} onward (${m.holdout.n} games), ratings built only from earlier games.`}>
           <p className="small">
-            The estimate is not a trained model. It adds a fixed weight ({m.draftWeight}) on the summed, shrunk champion-in-lane win-rate gap to the standard Elo
-            expectation and the blue-side rate seen before the holdout ({pct(m.blueRateBeforeHoldout, 1)}).
+            We tested a merged estimate with no trained model: a fixed weight ({m.draftWeight}) on the summed, shrunk champion-in-lane win-rate gap added to the
+            standard Elo expectation and the blue-side rate seen before the holdout ({pct(m.blueRateBeforeHoldout, 1)}).
           </p>
           <table className="table">
             <thead>
@@ -110,7 +110,7 @@ export function MethodPage({ snapshot }: { snapshot: Snapshot }) {
                 <td>{m.holdoutEloOnly.brier.toFixed(3)}</td>
               </tr>
               <tr>
-                <td>+ draft term (as shown in the planner)</td>
+                <td>+ merged draft term</td>
                 <td>{pct(m.holdout.accuracy, 1)}</td>
                 <td>{m.holdout.brier.toFixed(3)}</td>
               </tr>
@@ -139,8 +139,8 @@ export function MethodPage({ snapshot }: { snapshot: Snapshot }) {
             </tbody>
           </table>
           <p className="small muted">
-            Honest reading: on this holdout the draft term does not beat team strength alone. Published draft-only models sit near 55-60%. Use the edge to compare
-            options inside one draft, not as a forecast.
+            Reading: the merged draft term did not beat team strength alone (calibration below is for the merged version). Published draft-only models sit near
+            55-60%. So the planner shows the team-strength number and per-lane form side by side and leaves the judgement to the staff.
           </p>
         </Card>
       </div>

@@ -3,7 +3,7 @@
 **Plan the whole Fearless series, not just the next draft.** A draft-preparation tool for League of Legends coaching staff (built for Cloud9 Kia's LCS staff) that turns official GRID match data into an opponent dossier, a Bo3/Bo5 Fearless series board, and a Ban / Steal / Save advisor that knows which champions each side will run out of first.
 
 - Live demo: https://nl-hackerton.github.io/fearless-forge/ (no login, runs in the browser)
-- Demo video: see the Devpost submission
+- Demo video (2 min): https://youtu.be/qZl1FPW_PRg
 - Category: Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026, Category 2 (LoL): Macro Scouting & Draft Management System
 - License: MIT (code). GRID data is not included; see [Data and licensing](#data-and-licensing).
 

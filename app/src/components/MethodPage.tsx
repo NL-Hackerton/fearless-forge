@@ -139,7 +139,7 @@ export function MethodPage({ snapshot }: { snapshot: Snapshot }) {
             </tbody>
           </table>
           <p className="small muted">
-            Reading: the merged draft term did not beat team strength alone (calibration below is for the merged version). Published draft-only models sit near
+            Reading: the merged draft term did not beat team strength alone (the calibration table above is for the merged version). Published draft-only models sit near
             55-60%. So the planner shows the team-strength number and per-lane form side by side and leaves the judgement to the staff.
           </p>
         </Card>

@@ -38,15 +38,17 @@ Threshold sensitivity: at a 40% line the comfort-pick rate is 67.5% vs 31.3% pas
 
 ### Case study: Cloud9 Kia's 2026 LCS playoff series
 
-The pool cliff shows up in Cloud9 Kia's own deciding games (each player's pool frozen at the start of the series, official games only):
+These are illustrations, not proof. Cloud9 Kia played five LCS playoff series in 2026 that reached Game 4; all five are listed, with each player's pool frozen at the start of the series (official games only):
 
 | Series (2026) | Result | Players past the cliff and what they picked |
 |---|---|---|
-| Split 3 Playoffs vs LYON, Oct 3 | LYON 3-1 | Game 3: Cloud9's bot laner, at 41% of his comfort pool, picked Cassiopeia (1 earlier game) and the mid laner Vex (first official game). Game 4: the bot laner played Aphelios (first official game). LYON's top laner also went off-pool (Garen) while their support stayed on a 10-game pick. |
-| Split 2 Playoffs vs FlyQuest, May 23 | Cloud9 3-2 | Game 5: FlyQuest's top laner was down to 14% of his pool and played Akali (first official game), their support Renata Glasc (1 game). Cloud9 had four players past the cliff too, but three of them were still on proven picks (Gnar 16 games, Alistar 16, Jhin 5). |
-| Split 1 Playoffs vs LYON, Mar 1 | LYON 3-1 | Game 4: Cloud9's top laner at 19% of his pool (Rek'Sai, 2 games) and mid laner on Ryze (1 game). |
+| Split 1 Playoffs vs LYON, Mar 1 | LYON 3-1 | Game 4: Cloud9's top laner at 19% of his pool (Rek'Sai, 2 games) and mid laner on Ryze (1 game). LYON's mid laner also went off-pool (Cassiopeia, 1 game). |
+| Split 2 Playoffs vs FlyQuest, May 23 | Cloud9 3-2 | Game 5: FlyQuest's top laner was down to 14% of his pool and played Akali (first official game), their support Renata Glasc (1 game). Cloud9 had four players past the cliff too; three stayed on proven picks (Gnar 16 games, Alistar 16, Jhin 5), the mid laner played Swain for the first time. |
+| Split 3 Playoffs vs LYON, Sep 19 | Cloud9 3-1 | Counter-example: in Game 4 Cloud9's bot laner, at 14% of his pool, played Corki for the first time and Cloud9 still won. |
+| Split 3 Playoffs vs Team Liquid, Sep 27 | Team Liquid 3-1 | Counter-example: in Game 4 Team Liquid's mid laner played Lissandra for the first time and Team Liquid won. |
+| Split 3 Playoffs vs LYON, Oct 3 | LYON 3-1 | Game 3: Cloud9's bot laner, at 41% of his comfort pool, picked Cassiopeia (1 earlier game) and the mid laner Vex (first official game). Game 4: the bot laner played Aphelios (first official game). |
 
-Observed, not causal: the deciding games are where pools run out, and the side that still has proven picks left looks better placed. That is what the series planner and the pool meters are built to manage.
+What the five series show consistently is where pools run out (Games 3-5) and that off-pool picks follow; whether that costs the game varies. That is why the planner shows pools and lane form for the staff to weigh, rather than a single prediction.
 
 ### Screenshots
 
@@ -55,6 +57,10 @@ Observed, not causal: the deciding games are where pools run out, and the side t
 | ![Scout report](docs/screenshots/scout.png) | ![Series planner](docs/screenshots/planner.png) |
 | **Player pools and cliffs** | **Method and evidence** |
 | ![Player pools](docs/screenshots/pools.png) | ![Method page](docs/screenshots/method.png) |
+| **Lane form and team strength** | **Small-sample warning** |
+| ![Lane form card](docs/screenshots/lane-form.png) | ![Small-sample banner](docs/screenshots/small-sample.png) |
+
+Phone width: ![Mobile scout report](docs/screenshots/mobile.png)
 
 ### A coach's walkthrough
 
@@ -72,7 +78,7 @@ Observed, not causal: the deciding games are where pools run out, and the side t
 | Opponent tendencies from official data | Limited or none | Yes | Yes, split by game number in the series, each with n |
 | Per-player pool depth, melee/ranged, projected pool cliff | Not found | Some show remaining pools | Yes, plus a backtest of the cliff on every series |
 | Ban vs. steal vs. save economy | No | Ban suggestions | Yes, three separate lists with named evidence |
-| Win estimate | Some | Yes | Shown as experimental, with a published holdout where it does not beat team strength |
+| Win estimate | Some | Yes | Deliberately none: team strength and per-lane form side by side, because a merged estimate did not beat team strength on our holdout (published) |
 
 Based on the public pages and repositories reviewed on 2026-12-06; paid team tools may offer more than their marketing pages show.
 

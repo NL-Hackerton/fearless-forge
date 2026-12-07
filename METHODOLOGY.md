@@ -10,7 +10,7 @@ Fearless Forge treats a Fearless series as one resource-allocation problem inste
 4. **Model the series, not the game.** Each player's comfort pool (2+ official games, 120-day recency half-life) is tracked against the Fearless locks. The *pool cliff* is the first game in which a player's open comfort weight falls under 50% if both teams keep spending comfort picks. A backtest on all series, with pools frozen at series start, shows the cliff matters: past it, only 42% of picks come from the player's proven pool (68% before it) and first-time picks double (34% vs 17%).
 5. **Turn it into actions.** The advisor scores the next step three ways. A ban denies a champion for one game. A steal picks a champion the opponent relies on and removes it for the rest of the series, weighted by how many games may remain. A save is one of our comfort picks no opponent plays, so it can wait. Contested champions (both sides play them) are flagged as use-it-or-lose-it.
 6. **Keep the numbers honest.** A merged draft win % (Elo plus a fixed weight on champion-in-lane form plus the blue-side rate, no fitted model) did not beat team strength alone on the most recent 20% of games, so the planner shows team strength and per-lane form side by side instead, and the Method page publishes the holdout table. Draft data is used to compare options, not to promise outcomes.
-7. **Check it against real series.** In Cloud9 Kia's 2026 LCS playoff series that went to Game 4 or 5, players past the cliff repeatedly played champions with zero or one earlier official game (for example the bot lane in the Oct 3 loss to LYON, and FlyQuest's top laner in Game 5 of the May 23 series Cloud9 won). The README lists the cases; they are observations, not causal claims.
+7. **Check it against real series.** In Cloud9 Kia's 2026 LCS playoff series that went to Game 4 or 5, players past the cliff repeatedly played champions with zero or one earlier official game (for example the bot lane in the Oct 3 loss to LYON, and FlyQuest's top laner in Game 5 of the May 23 series Cloud9 won). The README lists all five series that reached Game 4, including two counter-examples where the side with a first-time pick still won; they are illustrations, not causal claims.
 
 ## How it solves the category problem
 
@@ -20,4 +20,4 @@ Fearless Forge treats a Fearless series as one resource-allocation problem inste
 
 ## Limits
 
-Official games only (scrim pools are deeper); no ward events exist in the LoL feed, so vision is out of scope; first-selection rules after a loss differ by league and are editable per game.
+No Cloud9 staff member has evaluated the tool yet; the impact case rests on the backtest and the case study. Official games only (scrim pools are deeper); no ward events exist in the LoL feed, so vision is out of scope; first-selection rules after a loss differ by league and are editable per game.

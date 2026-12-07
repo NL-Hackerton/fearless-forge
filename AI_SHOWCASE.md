@@ -38,7 +38,7 @@ Four follow-up runs checked the fixes one by one (21 → 18 → 9 → 3 → 0 fi
 
 - **Lane order.** The agent first assumed GRID lists players top → support. A check against the data showed the order is often shuffled (all 406 team-games of one LCK split), which had put a support player in the top lane on Cloud9 Kia's roster card. The fix is a joint lane assignment (best of 120 permutations, iterated), now covered by a test with shuffled rosters.
 - **2026 First Selection.** Blue side no longer means first pick. The agent's first version keyed first-pick stats on side; the draft order is now read from the sequence and verified on 1,683 drafts.
-- **Honest win estimate.** A first fitted model was replaced with a transparent Elo + draft-form estimate because the GRID data license forbids distributing models trained on the data. The holdout table showing that the draft term does not beat team strength alone is published in the app.
+- **No false precision.** A first fitted model was replaced with a transparent Elo + draft-form estimate because the GRID data license forbids distributing models trained on the data. When the holdout showed that the draft term did not beat team strength alone, the merged win % was removed from the planner; it now shows team strength and per-lane form side by side, and the holdout table stays on the Method page.
 
 ## Result
 

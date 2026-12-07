@@ -91,7 +91,7 @@ main { display: grid; gap: 16px; }
 .insight h3 { font-size: 0.9rem; color: var(--accent-2); }
 .insight p { font-size: 0.9rem; }
 .chip { justify-self: start; font-size: 0.74rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
-.chip.thin { border-color: var(--warn); color: var(--warn); }
+.chip[data-strength="thin"] { border-color: var(--warn); color: var(--warn); }
 .chip em { font-style: normal; }
 
 .chart svg { width: 100%; height: auto; }
@@ -125,10 +125,10 @@ main { display: grid; gap: 16px; }
 
 .meter { position: relative; height: 8px; background: #1a2436; border-radius: 99px; overflow: hidden; min-width: 40px; }
 .meter-fill { height: 100%; border-radius: 99px; }
-.meter-fill.good { background: var(--good); }
-.meter-fill.warn { background: var(--warn); }
-.meter-fill.bad { background: var(--bad); }
-.meter-fill.info { background: var(--accent); }
+.meter-fill[data-tone="good"] { background: var(--good); }
+.meter-fill[data-tone="warn"] { background: var(--warn); }
+.meter-fill[data-tone="bad"] { background: var(--bad); }
+.meter-fill[data-tone="info"] { background: var(--accent); }
 .meter-marker { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #e6edf7aa; }
 
 .macro { display: flex; flex-wrap: wrap; gap: 28px; }
@@ -178,13 +178,10 @@ main { display: grid; gap: 16px; }
 .champ { display: grid; text-align: left; gap: 1px; padding: 6px 8px; }
 .champ-name { font-size: 0.84rem; font-weight: 600; }
 .champ-why { font-size: 0.7rem; color: var(--muted); }
-.champ.locked { background: #1a1420; border-color: #3a2340; }
-.champ.locked .champ-why { color: #d39ad8; }
-.champ.banned .champ-why, .champ.picked .champ-why { color: var(--warn); }
+.champ[data-state="locked"] { background: #1a1420; border-color: #3a2340; }
+.champ[data-state="locked"] .champ-why { color: #d39ad8; }
+.champ[data-state="banned"] .champ-why, .champ[data-state="picked"] .champ-why { color: var(--warn); }
 
-.edge-bar { display: flex; height: 30px; border-radius: 8px; overflow: hidden; font-size: 0.82rem; font-weight: 650; }
-.edge-us { background: var(--us); color: #04121c; display: flex; align-items: center; padding: 0 10px; white-space: nowrap; transition: width 0.3s; }
-.edge-them { flex: 1; background: var(--them); color: #2a0d03; display: flex; align-items: center; justify-content: flex-end; padding: 0 10px; }
 
 .advice { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
 .advice li { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }

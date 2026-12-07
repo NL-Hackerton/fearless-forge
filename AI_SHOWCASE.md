@@ -32,7 +32,9 @@ All tests were green when the first inspection ran. PyCharm still reported 21 fi
 | "No overload of `int` matches (Unknown \| None)" | Game clock values could be `None` in partial feed states. | `isinstance` guard before rounding. |
 | PEP 8 E203 on a slice | Style only. | `removeprefix` / `removesuffix`. |
 
-Four follow-up runs checked the fixes one by one (21 → 18 → 9 → 3 → 0 findings); the [final run](docs/jetbrains/inspection-final.md) came back with **0 findings**. A separate pass over the web app flagged six CSS selectors as unused; they are applied through template strings (`meter-fill ${tone}`), so they were kept and noted rather than deleted.
+Four follow-up runs checked the fixes one by one (21 → 18 → 9 → 3 → 0 findings); the [final run](docs/jetbrains/inspection-final.md) came back with **0 findings**.
+
+Later the same loop was run on the **whole project** (Python, TypeScript/React, CSS, HTML, Markdown): 17 findings → 14 → 0 ([report](docs/jetbrains/inspection-project.md)). The most useful one: 9 CSS selectors PyCharm could not resolve, because state classes were built with template strings, and 3 of them belonged to a UI element that had already been removed. The fix was to express UI state as data attributes (`data-tone`, `data-strength`, `data-state`) with attribute selectors, which both the IDE and a human reviewer can follow.
 
 ## Where the agent needed a human-style check from data, not from the IDE
 
@@ -42,4 +44,4 @@ Four follow-up runs checked the fixes one by one (21 → 18 → 9 → 3 → 0 fi
 
 ## Result
 
-A working tool built end to end in a short window, with a pipeline that PyCharm's inspections pass cleanly, 13 automated tests (5 pytest, 8 Vitest), and every tool step reproducible from the shared run configurations.
+A working tool built end to end in a short window, with a pipeline that PyCharm's inspections pass cleanly, 16 automated tests (6 pytest, 10 Vitest), and every tool step reproducible from the shared run configurations.

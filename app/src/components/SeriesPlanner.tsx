@@ -234,7 +234,7 @@ export function SeriesPlanner({
                         ? 'picked'
                         : `${pct(stat.presence)} presence`;
                 return (
-                  <button key={name} className={`champ ${status.state}`} disabled={gone || !actor} onClick={() => choose(name)} title={why}>
+                  <button key={name} className="champ" data-state={status.state} disabled={gone || !actor} onClick={() => choose(name)} title={why}>
                     <span className="champ-name">{name}</span>
                     <span className="champ-why">{why}</span>
                   </button>

@@ -12,7 +12,7 @@ import {
   type SeriesState,
 } from './fearless';
 import { comfortPool, coverage, projectCliffs } from './pools';
-import { decodeSeries, encodeSeries } from './share';
+import { decodeSeries, encodeSeries, scoutMarkdown } from './share';
 import type { ChampionStat, Player, Role, Snapshot } from './types';
 
 const champ = (ranged: boolean, role: Role): ChampionStat => ({
@@ -144,5 +144,41 @@ describe('draft edge', () => {
     const edge = draftEdge(snapshot, newSeries('U', 'T').games[0], { us: 'U', them: 'T' }, { us: [], them: [] });
     expect(edge.probability).toBeCloseTo(1 / (1 + 10 ** (-100 / 400)));
     expect(edge.probability).toBe(edge.baseline);
+  });
+});
+
+describe('lane form breakdown', () => {
+  it('assigns each pick to the lane of the roster player who plays it and flags first-time picks', () => {
+    const top = player('u-top', 'top', { Rumble: 8 });
+    const mid = player('u-mid', 'mid', { Filler0: 3 });
+    const snapshot = {
+      model: { eloLogit: Math.log(10) / 400, draftWeight: 2, sideLogit: 0 },
+      teams: { U: { elo: 1500 }, T: { elo: 1500 } },
+      champions: { ...champions, Rumble: { ...champions.Rumble, rating: { top: 0.05 } } },
+    } as unknown as Snapshot;
+    let series = newSeries('U', 'T', 3);
+    // fill bans, then our first pick Rumble, their picks filler
+    for (let i = 0; i < 6; i++) series = applyAction(series, 0, `Filler${10 + i}`);
+    series = applyAction(series, 0, 'Rumble');
+    series = applyAction(series, 0, 'Gnar');
+    const edge = draftEdge(snapshot, series.games[0], { us: 'U', them: 'T' }, { us: [top, mid], them: [] });
+    const lane = edge.lanes.find((l) => l.role === 'top')!;
+    expect(lane.us).toEqual({ champion: 'Rumble', rating: 0.05, playerGames: 8 });
+    expect(lane.them?.champion).toBe('Gnar');
+    expect(lane.them?.playerGames).toBe(0);
+    expect(edge.draftGap).toBeCloseTo(0.05);
+  });
+});
+
+describe('scout export', () => {
+  it('lists every tendency with its sample and each player pool with the projected cliff', () => {
+    const md = scoutMarkdown(
+      { source: { from: '2025-01-01', to: '2026-10-01' } } as unknown as Snapshot,
+      { name: 'Team T', games: 40, series: 15, firstSeen: '2025-01-01', lastSeen: '2026-09-01' },
+      [{ title: 'Most repeated ban', text: 'They ban X.', sample: '40 games' }],
+      [{ name: 'P1', role: 'top', pool: [{ champion: 'Gnar', games: 5, wins: 3 }], cliffGame: 3 }],
+    );
+    expect(md).toContain('- **Most repeated ban.** They ban X. (n = 40 games)');
+    expect(md).toContain('| P1 | top | Gnar (5, 3W) | Game 3 |');
   });
 });

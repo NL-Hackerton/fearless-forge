@@ -19,7 +19,7 @@ Findings: 21
 | PyShadowingNamesInspection | aggregate.py | 400 | Shadows name 'champ' from outer scope |
 | PyShadowingNamesInspection | aggregate.py | 404 | Shadows name 'key' from outer scope |
 | PyShadowingNamesInspection | aggregate.py | 408 | Shadows name 'champ' from outer scope |
-| PyTypeCheckerInspection | aggregate.py | 374 | Expected an iterable, got 'SupportsDunderLT[Any] / SupportsDunderGT[Any]' |
+| PyTypeCheckerInspection | aggregate.py | 374 | Expected an iterable, got 'SupportsDunderLT\[Any\] / SupportsDunderGT\[Any\]' |
 | PyUnresolvedReferencesInspection | aggregate.py | 354 | Member 'None' of 'Unknown / None' does not have attribute '__getitem__' |
 | PyUnresolvedReferencesInspection | aggregate.py | 355 | Member 'None' of 'Unknown / None' does not have attribute '__getitem__' |
 | PyUnresolvedReferencesInspection | aggregate.py | 355 | Member 'None' of 'Unknown / None' does not have attribute 'get' |

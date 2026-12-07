@@ -139,3 +139,30 @@ def test_rolling_state_uses_only_earlier_games() -> None:
     elo_gap, draft_gap = state.features(game)
     assert elo_gap == pytest.approx(2 * aggregate.ELO_K * 0.5)
     assert draft_gap > 0
+
+
+def test_cliff_backtest_splits_players_by_open_pool_share() -> None:
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    history_games = []
+    # Player "a0" builds a pool of exactly two champions, two games each, before the series.
+    for k, champ in enumerate(["Aatrox", "Aatrox", "Gnar", "Gnar"]):
+        lineup_a = [("a0", champ)] + [(f"a{i}", f"FillA{k}{i}") for i in range(1, 5)]
+        lineup_b = [(f"b{i}", f"FillB{k}{i}") for i in range(5)]
+        history_games.append(_game(start + timedelta(days=k), lineup_a, lineup_b, True, series=f"h{k}"))
+    # Series: Game 1 spends Aatrox (pool still fully open), Game 2 a0 is at 50% open and
+    # Game 3 at 0% after Gnar is used, forcing a first-time pick.
+    series = []
+    for number, champ in enumerate(["Aatrox", "Gnar", "Jax"], 1):
+        lineup_a = [("a0", champ)] + [(f"a{i}", f"SerA{number}{i}") for i in range(1, 5)]
+        lineup_b = [(f"b{i}", f"SerB{number}{i}") for i in range(5)]
+        series.append(_game(start + timedelta(days=10, hours=number), lineup_a, lineup_b, True, series="s", number=number))
+    games = history_games + series
+    aggregate.assign_roles(games)
+    result = aggregate.cliff_backtest(games, threshold=0.6)
+    # a0 is past the cliff in Games 2 and 3: one comfort pick (Gnar) and one first-time pick (Jax).
+    assert result["past_cliff"]["playerGames"] == 2
+    assert result["past_cliff"]["comfortPickRate"] == 0.5
+    assert result["past_cliff"]["firstTimePickRate"] == 0.5
+    # Open bucket: history games 3-4 (Gnar not yet comfort) and series Game 1 (Aatrox, comfort).
+    assert result["open"]["playerGames"] == 3
+    assert result["open"]["comfortPickRate"] == 0.3333

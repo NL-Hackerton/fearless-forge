@@ -20,10 +20,12 @@ export function Card({ title, subtitle, actions, children, className }: { title?
   );
 }
 
-export function SampleChip({ text, strength }: { text: string; strength?: 'strong' | 'moderate' | 'thin' }) {
-  const label = strength === 'thin' ? 'small sample' : strength === 'moderate' ? 'moderate sample' : strength === 'strong' ? 'solid sample' : undefined;
+const CHIP_LABEL = { strong: 'solid sample', moderate: 'moderate sample', thin: 'small sample' } as const;
+
+export function SampleChip({ text, strength }: { text: string; strength?: keyof typeof CHIP_LABEL }) {
+  const label = strength ? CHIP_LABEL[strength] : undefined;
   return (
-    <span className={`chip ${strength ?? ''}`} title={label}>
+    <span className="chip" data-strength={strength} title={label}>
       n = {text}
       {label && <em> &middot; {label}</em>}
     </span>
@@ -31,11 +33,11 @@ export function SampleChip({ text, strength }: { text: string; strength?: 'stron
 }
 
 /** Horizontal meter, 0..1, with an optional marker line (e.g. a threshold). */
-export function Meter({ value, marker, tone }: { value: number; marker?: number; tone?: 'good' | 'warn' | 'bad' | 'info' }) {
+export function Meter({ value, marker, tone = 'info' }: { value: number; marker?: number; tone?: 'good' | 'warn' | 'bad' | 'info' }) {
   const clamped = Math.max(0, Math.min(1, value));
   return (
     <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(clamped * 100)}>
-      <div className={`meter-fill ${tone ?? 'info'}`} style={{ width: `${clamped * 100}%` }} />
+      <div className="meter-fill" data-tone={tone} style={{ width: `${clamped * 100}%` }} />
       {marker != null && <div className="meter-marker" style={{ left: `${marker * 100}%` }} />}
     </div>
   );

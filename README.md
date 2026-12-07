@@ -1,6 +1,6 @@
 # Fearless Forge
 
-**Plan the whole Fearless series, not just the next draft.** A draft-preparation tool for League of Legends coaching staff (built for Cloud9 Kia's LCS staff) that turns official GRID match data into an opponent dossier, a Bo3/Bo5 Fearless series board, and a Ban / Steal / Save advisor that knows which champions each side will run out of first.
+**Plan the whole Fearless series, not just the next draft.** A draft-preparation tool for League of Legends coaching staff, built for Cloud9 Kia's LCS staff. It turns official GRID match data into an opponent dossier and a Bo3/Bo5 Fearless series board. Its Ban / Steal / Save advisor knows which champions each side will run out of first.
 
 - Live demo: https://nl-hackerton.github.io/fearless-forge/ (no login, runs in the browser)
 - Demo video (about 2 min): https://youtu.be/y-46cMaKfU0
@@ -105,7 +105,7 @@ flowchart LR
 
 | Tool | What it did in this project |
 |---|---|
-| **PyCharm 2026.3** (free tier) | Project model in `.idea/` (Python 3.15 SDK, source and excluded folders), shared run configurations for the whole workflow (`Extract GRID feeds` with the `STL_DATA_DIR` variable, `Aggregate snapshot` chained to it, `pytest: pipeline`, `Web: tests (vitest)`, `Web: build`), and a project inspection profile. PyCharm's inspection engine was run headlessly on the pipeline after each change; the first run reported 21 findings (shadowed names in nested closures, unchecked optionals, untyped CSV loaders, a PEP 8 slice), the pipeline was refactored until the run came back clean. Reports: [`docs/jetbrains/`](docs/jetbrains/). |
+| **PyCharm 2026.3** (free tier) | Project model in `.idea/` (Python 3.15 SDK, source and excluded folders), shared run configurations for the whole workflow (`Extract GRID feeds` with the `STL_DATA_DIR` variable, `Aggregate snapshot` chained to it, `pytest: pipeline`, `Web: tests (vitest)`, `Web: build`), and a project inspection profile. PyCharm's inspection engine was run headlessly on the pipeline after each change; the first run reported 21 findings (shadowed names in nested closures, unchecked optionals, untyped CSV loaders, a PEP 8 slice), the pipeline was refactored until the run came back clean. A later whole-project run (Python, TypeScript, CSS, HTML, Markdown) went from 17 findings to 0, which led to replacing string-built CSS state classes with data attributes. Reports: [`docs/jetbrains/`](docs/jetbrains/). |
 
 More detail on how AI coding agents and the IDE were combined: [AI_SHOWCASE.md](AI_SHOWCASE.md).
 

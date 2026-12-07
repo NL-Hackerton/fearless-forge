@@ -213,11 +213,11 @@ def cliff_backtest(games: list[dict], comfort_min_games: int = 2, threshold: flo
     """Check the pool-cliff idea against what players actually picked.
 
     For every player in every game, the comfort pool is frozen at the start of the
-    series (champions with ``comfort_min_games``+ earlier official games, recency
-    weighted), and the open share is the part of it not yet locked by earlier games of
-    the same series. Players are split at ``threshold``; for each side we report how
-    often the actual pick came from the pre-series comfort pool and how often it was a
-    champion the player had never played in an official game.
+    series: champions with ``comfort_min_games``+ earlier official games, recency
+    weighted. The open share is the part of that pool not yet locked by earlier games
+    of the same series. Players are split at ``threshold``. For each side we report how
+    often the actual pick came from the pre-series comfort pool. We also report how
+    often it was a champion the player had never played in an official game.
     """
     history: dict[str, dict[str, list[datetime]]] = defaultdict(lambda: defaultdict(list))
     by_series: dict[str, list[dict]] = defaultdict(list)
